@@ -9,7 +9,7 @@ public class Camera
     private const float Zoom = 2f;
 
     // Higher values make the camera catch up faster.
-    private const float FollowSpeed = 5f;
+    private const float FollowSpeed = 9f;
 
     private readonly Vector2 _viewSize;
 
