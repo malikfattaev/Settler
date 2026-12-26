@@ -12,7 +12,7 @@ public class SettlerGame : Game
     public SettlerGame()
     {
         _graphics = new GraphicsDeviceManager(this);
-        Content.RootDirectory = "Content";
+        Content.RootDirectory = "Assets";
         IsMouseVisible = true;
     }
 
