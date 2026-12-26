@@ -67,7 +67,7 @@ public class SettlerGame : Game
 
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _tallGrass.DrawBehind(_spriteBatch, visibleArea, _hero.Feet.Y, _wind);
-        _hero.Draw(_spriteBatch, _sunlight.GetBrightness(_hero.Center));
+        _hero.Draw(_spriteBatch);
         _tallGrass.DrawInFront(_spriteBatch, visibleArea, _hero.Feet.Y, _wind);
         _spriteBatch.End();
 
