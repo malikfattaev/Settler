@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>Thickets of tall grass growing over the lawn, one tuft per grid cell.</summary>
+/// <summary>Thickets of tall grass growing over the lawn, one tuft per grid cell. Tufts part around whoever walks through.</summary>
 public class TallGrass
 {
     // Share of the world covered by thickets and share of tufts in bloom, from 0 to 1.
@@ -16,16 +17,24 @@ public class TallGrass
     private const float EdgeDetailSize = 22f;
     private const float EdgeDetailWeight = 0.3f;
 
-    // Angle in radians at the strongest wind.
-    private const float MaxLean = 0.3f;
+    // The texture has a frame for every lean from left to right, in pixels the tips are shifted by.
+    private const int MaxLean = 8;
+    private const int LeanCount = MaxLean * 2 + 1;
 
     private static readonly Point CellSize = new(12, 8);
     private static readonly Vector2 MaxScatter = new(5, 3);
-    private static readonly Point TuftSize = new(24, 20);
-    private static readonly Vector2 RootOrigin = new(12, 20);
+    private static readonly Point TuftSize = new(32, 20);
+    private static readonly Vector2 RootOrigin = new(16, 20);
+
+    // Half size of the area around the feet where tufts are pushed aside, and how far their roots give way.
+    private static readonly Vector2 PushReach = new(24, 15);
+    private static readonly Vector2 MaxShift = new(7, 4);
 
     private readonly Texture2D _texture;
     private readonly int _variantCount;
+
+    // Only tufts in motion are tracked, the rest of the grass stands still.
+    private readonly Dictionary<Point, Spring> _movingTufts = new();
 
     public TallGrass(ContentManager content)
     {
@@ -43,16 +52,48 @@ public class TallGrass
         ScatterY
     }
 
-    /// <summary>Draws tufts rooted above the given depth, farther from the viewer.</summary>
-    public void DrawBehind(SpriteBatch spriteBatch, Rectangle area, float depth, Wind wind)
+    public void Update(float elapsed, Vector2 feet)
     {
-        DrawRows(spriteBatch, area, FloorDivide(area.Top, CellSize.Y), LastRowBehind(depth), wind);
+        var reach = PushReach + MaxScatter;
+        var first = ToCell(feet - reach);
+        var last = ToCell(feet + reach);
+
+        for (var row = first.Y; row <= last.Y; row++)
+        {
+            for (var column = first.X; column <= last.X; column++)
+            {
+                var cell = new Point(column, row);
+
+                if (Grows(cell) && GetPush(cell, feet) != Vector2.Zero)
+                    _movingTufts.TryAdd(cell, new Spring());
+            }
+        }
+
+        foreach (var (cell, spring) in _movingTufts)
+        {
+            var push = GetPush(cell, feet);
+            spring.Update(push, elapsed);
+
+            if (push == Vector2.Zero && spring.IsAtRest)
+                _movingTufts.Remove(cell);
+        }
+    }
+
+    /// <summary>Draws tufts rooted above the given depth, farther from the viewer.</summary>
+    public void DrawBehind(SpriteBatch spriteBatch, Rectangle area, float depth)
+    {
+        DrawRows(spriteBatch, area, ToCell(area.Location.ToVector2()).Y, LastRowBehind(depth));
     }
 
     /// <summary>Draws tufts rooted below the given depth, closer to the viewer.</summary>
-    public void DrawInFront(SpriteBatch spriteBatch, Rectangle area, float depth, Wind wind)
+    public void DrawInFront(SpriteBatch spriteBatch, Rectangle area, float depth)
     {
-        DrawRows(spriteBatch, area, LastRowBehind(depth) + 1, FloorDivide(area.Bottom + TuftSize.Y, CellSize.Y), wind);
+        DrawRows(spriteBatch, area, LastRowBehind(depth) + 1, LastRowBehind(area.Bottom + TuftSize.Y));
+    }
+
+    private static Point ToCell(Vector2 position)
+    {
+        return Vector2.Floor(position / CellSize.ToVector2()).ToPoint();
     }
 
     private static int LastRowBehind(float depth)
@@ -60,13 +101,9 @@ public class TallGrass
         return (int)MathF.Floor(depth / CellSize.Y);
     }
 
-    private static int FloorDivide(int value, int divisor)
+    private static bool Grows(Point cell)
     {
-        return (int)MathF.Floor((float)value / divisor);
-    }
-
-    private static bool Grows(Vector2 position)
-    {
+        var position = (cell * CellSize).ToVector2();
         var density = MathHelper.Lerp(
             Noise.Smooth(position, ThicketSize, (int)Seed.Thicket),
             Noise.Smooth(position, EdgeDetailSize, (int)Seed.EdgeDetail),
@@ -75,36 +112,55 @@ public class TallGrass
         return density < Coverage;
     }
 
-    private void DrawRows(SpriteBatch spriteBatch, Rectangle area, int firstRow, int lastRow, Wind wind)
+    /// <summary>Root of the tuft. Uneven placement hides the grid.</summary>
+    private static Vector2 GetRoot(Point cell)
     {
-        var firstColumn = FloorDivide(area.Left - TuftSize.X, CellSize.X);
-        var lastColumn = FloorDivide(area.Right + TuftSize.X, CellSize.X);
+        var scatter = new Vector2(GetRandom(cell, Seed.ScatterX) - 0.5f, GetRandom(cell, Seed.ScatterY) - 0.5f);
+
+        return Vector2.Round((cell * CellSize).ToVector2() + scatter * 2f * MaxScatter);
+    }
+
+    private static float GetRandom(Point cell, Seed seed)
+    {
+        return Noise.At(cell.X, cell.Y, (int)seed);
+    }
+
+    /// <summary>Direction in which the feet push a tuft away. Its length is the strength of the push, from 0 to 1.</summary>
+    private static Vector2 GetPush(Point cell, Vector2 feet)
+    {
+        var offset = (GetRoot(cell) - feet) / PushReach;
+        var distance = offset.Length();
+
+        if (distance is 0f or >= 1f)
+            return Vector2.Zero;
+
+        return offset / distance * MathF.Sqrt(1f - distance);
+    }
+
+    private void DrawRows(SpriteBatch spriteBatch, Rectangle area, int firstRow, int lastRow)
+    {
+        var firstColumn = ToCell(new Vector2(area.Left - TuftSize.X, 0f)).X;
+        var lastColumn = ToCell(new Vector2(area.Right + TuftSize.X, 0f)).X;
 
         for (var row = firstRow; row <= lastRow; row++)
         {
             for (var column = firstColumn; column <= lastColumn; column++)
-                DrawTuft(spriteBatch, column, row, wind);
+                DrawTuft(spriteBatch, new Point(column, row));
         }
     }
 
-    private void DrawTuft(SpriteBatch spriteBatch, int column, int row, Wind wind)
+    private void DrawTuft(SpriteBatch spriteBatch, Point cell)
     {
-        var position = new Vector2(column * CellSize.X, row * CellSize.Y);
-
-        if (!Grows(position))
+        if (!Grows(cell))
             return;
 
-        // Uneven placement hides the grid.
-        var scatter = new Vector2(
-            Noise.At(column, row, (int)Seed.ScatterX) - 0.5f,
-            Noise.At(column, row, (int)Seed.ScatterY) - 0.5f);
-        position = Vector2.Round(position + scatter * 2f * MaxScatter);
+        var variant = (int)(GetRandom(cell, Seed.Variant) * _variantCount);
+        var isFlowering = GetRandom(cell, Seed.Flower) < FlowerChance;
+        var bend = _movingTufts.TryGetValue(cell, out var spring) ? spring.Value : Vector2.Zero;
+        var lean = Math.Clamp((int)MathF.Round(bend.X * MaxLean), -MaxLean, MaxLean);
+        var frame = lean + MaxLean + (isFlowering ? LeanCount : 0);
+        var source = new Rectangle(new Point(variant, frame) * TuftSize, TuftSize);
 
-        var variant = (int)(Noise.At(column, row, (int)Seed.Variant) * _variantCount);
-        var isFlowering = Noise.At(column, row, (int)Seed.Flower) < FlowerChance;
-        var source = new Rectangle(new Point(variant, isFlowering ? 1 : 0) * TuftSize, TuftSize);
-        var angle = wind.GetLean(position) * MaxLean;
-
-        spriteBatch.Draw(_texture, position, source, Color.White, angle, RootOrigin, 1f, SpriteEffects.None, 0f);
+        spriteBatch.Draw(_texture, GetRoot(cell) + bend * MaxShift, source, Color.White, 0f, RootOrigin, 1f, SpriteEffects.None, 0f);
     }
 }

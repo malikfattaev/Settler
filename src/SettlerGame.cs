@@ -16,7 +16,6 @@ public class SettlerGame : Game
     private TallGrass _tallGrass;
     private Hero _hero;
     private Sunlight _sunlight;
-    private Wind _wind;
     private Camera _camera;
 
     public SettlerGame()
@@ -41,7 +40,6 @@ public class SettlerGame : Game
         _tallGrass = new TallGrass(Content);
         _hero = new Hero(Content, Vector2.Zero);
         _sunlight = new Sunlight(Content);
-        _wind = new Wind();
         _camera = new Camera(GraphicsDevice.Viewport.Bounds.Size, _hero.Center);
     }
 
@@ -54,8 +52,8 @@ public class SettlerGame : Game
             Exit();
 
         _hero.Update(elapsed, keyboard);
+        _tallGrass.Update(elapsed, _hero.Feet);
         _sunlight.Update(elapsed);
-        _wind.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
 
         base.Update(gameTime);
@@ -73,9 +71,9 @@ public class SettlerGame : Game
         _spriteBatch.End();
 
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
-        _tallGrass.DrawBehind(_spriteBatch, visibleArea, _hero.Feet.Y, _wind);
+        _tallGrass.DrawBehind(_spriteBatch, visibleArea, _hero.Feet.Y);
         _hero.Draw(_spriteBatch);
-        _tallGrass.DrawInFront(_spriteBatch, visibleArea, _hero.Feet.Y, _wind);
+        _tallGrass.DrawInFront(_spriteBatch, visibleArea, _hero.Feet.Y);
         _spriteBatch.End();
 
         // The shadow falls towards the viewer, so it also covers the grass in front of the hero.
