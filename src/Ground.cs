@@ -4,18 +4,18 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>Endless grass. Relies on a wrapping sampler to repeat the texture across the world.</summary>
+/// <summary>Endless lawn. Relies on a wrapping sampler to repeat the texture across the world.</summary>
 public class Ground
 {
-    private readonly Texture2D _grass;
+    private readonly Texture2D _lawn;
 
     public Ground(ContentManager content)
     {
-        _grass = content.Load<Texture2D>("Ground/Grass");
+        _lawn = content.Load<Texture2D>("Ground/Lawn");
     }
 
     public void Draw(SpriteBatch spriteBatch, Rectangle area)
     {
-        spriteBatch.Draw(_grass, area, area, Color.White);
+        spriteBatch.Draw(_lawn, area, area, Color.White);
     }
 }
