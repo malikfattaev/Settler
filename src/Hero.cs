@@ -1,7 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 
 namespace Settler;
 
@@ -76,12 +75,12 @@ public class Hero
     /// <summary>Current speed in pixels per second.</summary>
     public float Speed => _velocity.Length();
 
-    public void Update(float elapsed, KeyboardState keyboard)
+    public void Update(float elapsed)
     {
-        var movement = ReadMovement(keyboard);
+        var movement = ReadMovement();
         var isMoving = movement != Vector2.Zero;
-        var isRunning = isMoving && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift));
-        var isCrouching = !isRunning && keyboard.IsKeyDown(Keys.C);
+        var isRunning = isMoving && (PhysicalKeyboard.IsKeyDown(Key.LeftShift) || PhysicalKeyboard.IsKeyDown(Key.RightShift));
+        var isCrouching = !isRunning && PhysicalKeyboard.IsKeyDown(Key.C);
 
         UpdateCrouchDepth(elapsed, isCrouching);
 
@@ -143,17 +142,17 @@ public class Hero
         return animation == _idle || animation == _crouchIdle;
     }
 
-    private static Vector2 ReadMovement(KeyboardState keyboard)
+    private static Vector2 ReadMovement()
     {
         var movement = Vector2.Zero;
 
-        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left))
+        if (PhysicalKeyboard.IsKeyDown(Key.A) || PhysicalKeyboard.IsKeyDown(Key.Left))
             movement.X -= 1;
-        if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right))
+        if (PhysicalKeyboard.IsKeyDown(Key.D) || PhysicalKeyboard.IsKeyDown(Key.Right))
             movement.X += 1;
-        if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up))
+        if (PhysicalKeyboard.IsKeyDown(Key.W) || PhysicalKeyboard.IsKeyDown(Key.Up))
             movement.Y -= 1;
-        if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down))
+        if (PhysicalKeyboard.IsKeyDown(Key.S) || PhysicalKeyboard.IsKeyDown(Key.Down))
             movement.Y += 1;
 
         return movement;

@@ -45,13 +45,12 @@ public class SettlerGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        var keyboard = Keyboard.GetState();
         var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-        if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || keyboard.IsKeyDown(Keys.Escape))
+        if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || PhysicalKeyboard.IsKeyDown(Key.Escape))
             Exit();
 
-        _hero.Update(elapsed, keyboard);
+        _hero.Update(elapsed);
         _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
