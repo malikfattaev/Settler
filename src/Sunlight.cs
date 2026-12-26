@@ -9,10 +9,6 @@ public class Sunlight
 {
     private const float CloudScale = 3f;
 
-    // Shadow length relative to the height of the object, along each axis.
-    private const float ShadowLengthX = 0.45f;
-    private const float ShadowLengthY = 0.4f;
-
     // Pixels per second.
     private static readonly Vector2 CloudDrift = new(18f, 7f);
 
@@ -32,16 +28,6 @@ public class Sunlight
     public Sunlight(ContentManager content)
     {
         _clouds = content.Load<Texture2D>("Light/Clouds");
-    }
-
-    /// <summary>Lays an upright object standing at the given point down on the ground, away from the sun.</summary>
-    public static Matrix CastShadowFrom(Vector2 feet)
-    {
-        var projection = Matrix.Identity;
-        projection.M21 = -ShadowLengthX;
-        projection.M22 = -ShadowLengthY;
-
-        return Matrix.CreateTranslation(-feet.X, -feet.Y, 0f) * projection * Matrix.CreateTranslation(feet.X, feet.Y, 0f);
     }
 
     public void Update(float elapsed)

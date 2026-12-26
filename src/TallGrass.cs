@@ -77,16 +77,27 @@ public class TallGrass
         }
     }
 
-    /// <summary>Draws tufts rooted above the given depth, farther from the viewer.</summary>
-    public void DrawBehind(SpriteBatch spriteBatch, Rectangle area, float depth)
+    /// <summary>Whether tall grass covers the given place.</summary>
+    public static bool GrowsAt(Vector2 position)
     {
-        DrawBetween(spriteBatch, area, area.Top, depth);
+        return Grows(ToCell(position));
     }
 
-    /// <summary>Draws tufts rooted below the given depth, closer to the viewer.</summary>
-    public void DrawInFront(SpriteBatch spriteBatch, Rectangle area, float depth)
+    public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
-        DrawBetween(spriteBatch, area, depth, area.Bottom + TuftSize.Y);
+        var first = ToCell(visibleArea.Location.ToVector2() - new Vector2(TuftSize.X, MaxScatter.Y));
+        var last = ToCell((visibleArea.Location + visibleArea.Size + TuftSize).ToVector2() + MaxScatter);
+
+        for (var row = first.Y; row <= last.Y; row++)
+        {
+            for (var column = first.X; column <= last.X; column++)
+            {
+                var cell = new Point(column, row);
+
+                if (Grows(cell))
+                    DrawTuft(spriteBatch, cell, visibleArea);
+            }
+        }
     }
 
     private static Point ToCell(Vector2 position)
@@ -151,31 +162,9 @@ public class TallGrass
         return strength * MathF.Sin(_swayPhase - GetRoot(cell).X * SwayDelay);
     }
 
-    /// <summary>Draws tufts whose roots lie below the first depth and not lower than the second one.</summary>
-    private void DrawBetween(SpriteBatch spriteBatch, Rectangle area, float minDepth, float maxDepth)
+    private void DrawTuft(SpriteBatch spriteBatch, Point cell, Rectangle visibleArea)
     {
-        var first = ToCell(new Vector2(area.Left - TuftSize.X, minDepth - MaxScatter.Y));
-        var last = ToCell(new Vector2(area.Right + TuftSize.X, maxDepth + MaxScatter.Y));
-
-        for (var row = first.Y; row <= last.Y; row++)
-        {
-            for (var column = first.X; column <= last.X; column++)
-            {
-                var cell = new Point(column, row);
-
-                if (!Grows(cell))
-                    continue;
-
-                var root = GetRoot(cell);
-
-                if (root.Y > minDepth && root.Y <= maxDepth)
-                    DrawTuft(spriteBatch, cell, root);
-            }
-        }
-    }
-
-    private void DrawTuft(SpriteBatch spriteBatch, Point cell, Vector2 root)
-    {
+        var root = GetRoot(cell);
         var variant = (int)(GetRandom(cell, Seed.Variant) * _variantCount);
         var isFlowering = GetRandom(cell, Seed.Flower) < FlowerChance;
         var bend = _movingTufts.TryGetValue(cell, out var spring) ? spring.Value : 0f;
@@ -183,6 +172,6 @@ public class TallGrass
         var frame = lean + MaxLean + (isFlowering ? LeanCount : 0);
         var source = new Rectangle(new Point(variant, frame) * TuftSize, TuftSize);
 
-        spriteBatch.Draw(_texture, root, source, Color.White, 0f, RootOrigin, 1f, SpriteEffects.None, 0f);
+        spriteBatch.Draw(_texture, root, source, Color.White, 0f, RootOrigin, 1f, SpriteEffects.None, DepthOrder.At(root, visibleArea));
     }
 }

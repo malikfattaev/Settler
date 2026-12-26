@@ -15,6 +15,7 @@ public class SettlerGame : Game
     private Ground _ground;
     private TallGrass _tallGrass;
     private Hero _hero;
+    private Shadows _shadows;
     private Sunlight _sunlight;
     private Camera _camera;
 
@@ -39,6 +40,7 @@ public class SettlerGame : Game
         _ground = new Ground(Content);
         _tallGrass = new TallGrass(Content);
         _hero = new Hero(Content, Vector2.Zero);
+        _shadows = new Shadows(GraphicsDevice);
         _sunlight = new Sunlight(Content);
         _camera = new Camera(GraphicsDevice.Viewport.Bounds.Size, _hero.Center);
     }
@@ -63,24 +65,21 @@ public class SettlerGame : Game
         var visibleArea = _camera.VisibleArea;
         var transform = _camera.Transform * _canvas.Transform;
 
+        DrawShadows();
+
         _canvas.Begin();
 
         _spriteBatch.Begin(samplerState: SamplerState.PointWrap, transformMatrix: transform);
         _ground.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
 
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
-        _tallGrass.DrawBehind(_spriteBatch, visibleArea, _hero.Depth);
-        _hero.Draw(_spriteBatch);
-        _tallGrass.DrawInFront(_spriteBatch, visibleArea, _hero.Depth);
+        _spriteBatch.Begin(SpriteSortMode.FrontToBack, samplerState: SamplerState.PointClamp, transformMatrix: transform);
+        _tallGrass.Draw(_spriteBatch, visibleArea);
+        _hero.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
 
-        // The shadow falls towards the viewer, so it also covers the grass in front of the hero.
-        _spriteBatch.Begin(
-            samplerState: SamplerState.PointClamp,
-            rasterizerState: RasterizerState.CullNone,
-            transformMatrix: Sunlight.CastShadowFrom(_hero.Feet) * transform);
-        _hero.DrawShadow(_spriteBatch);
+        _spriteBatch.Begin(transformMatrix: _canvas.Transform);
+        _shadows.Draw(_spriteBatch);
         _spriteBatch.End();
 
         _canvas.End(_spriteBatch);
@@ -88,5 +87,17 @@ public class SettlerGame : Game
         _sunlight.Draw(_spriteBatch, visibleArea, _camera.Transform);
 
         base.Draw(gameTime);
+    }
+
+    private void DrawShadows()
+    {
+        _shadows.Begin();
+
+        _spriteBatch.Begin(
+            samplerState: SamplerState.PointClamp,
+            rasterizerState: RasterizerState.CullNone,
+            transformMatrix: Shadows.Projection * _camera.Transform);
+        _hero.DrawShadow(_spriteBatch);
+        _spriteBatch.End();
     }
 }

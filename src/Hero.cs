@@ -25,8 +25,6 @@ public class Hero
     private const float DiagonalHoldTime = 0.08f;
     private const float CrouchDuration = 0.14f;
 
-    private const float ShadowOpacity = 0.2f;
-
     private static readonly Point FrameSize = new(64, 64);
     private static readonly Vector2 FeetOrigin = new(32, 58);
     private static readonly Vector2 FeetToCenter = new(0, -25);
@@ -112,23 +110,23 @@ public class Hero
         _progress = (_progress + advance / _animation.Length) % 1f;
     }
 
-    public void Draw(SpriteBatch spriteBatch)
+    public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
-        Draw(spriteBatch, Color.White);
+        Draw(spriteBatch, _position, Color.White, DepthOrder.At(new Vector2(_position.X, Depth), visibleArea));
     }
 
     public void DrawShadow(SpriteBatch spriteBatch)
     {
-        Draw(spriteBatch, Color.Black * ShadowOpacity);
+        Draw(spriteBatch, Shadows.GetSource(_position), Color.Black, 0f);
     }
 
-    private void Draw(SpriteBatch spriteBatch, Color color)
+    private void Draw(SpriteBatch spriteBatch, Vector2 position, Color color, float layerDepth)
     {
         var isChangingPose = _crouchDepth is > 0f and < 1f;
         var animation = isChangingPose ? _crouchDown : _animation;
         var progress = isChangingPose ? _crouchDepth : _progress;
 
-        animation.Draw(spriteBatch, _position, FeetOrigin, _direction, progress, color);
+        animation.Draw(spriteBatch, position, FeetOrigin, _direction, progress, color, layerDepth);
     }
 
     private void UpdateCrouchDepth(float elapsed, bool isCrouching)

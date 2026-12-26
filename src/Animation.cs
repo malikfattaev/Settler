@@ -23,11 +23,11 @@ public class Animation
     public float Length { get; }
 
     /// <param name="progress">Position in the loop, from 0 to 1.</param>
-    public void Draw(SpriteBatch spriteBatch, Vector2 position, Vector2 origin, Direction direction, float progress, Color color)
+    public void Draw(SpriteBatch spriteBatch, Vector2 position, Vector2 origin, Direction direction, float progress, Color color, float layerDepth)
     {
         var frame = Math.Min((int)(progress * _frameCount), _frameCount - 1);
         var source = new Rectangle(new Point(frame, (int)direction) * _frameSize, _frameSize);
 
-        spriteBatch.Draw(_texture, position, source, color, 0f, origin, 1f, SpriteEffects.None, 0f);
+        spriteBatch.Draw(_texture, position, source, color, 0f, origin, 1f, SpriteEffects.None, layerDepth);
     }
 }
