@@ -8,7 +8,7 @@
         "name": "C#: Settler Debug",
         "type": "dotnet",
         "request": "launch",
-        "projectPath": "${workspaceFolder}/Settler.csproj"
+        "projectPath": "${workspaceFolder}/src/Settler/Settler.csproj"
       }
     ],
   }
