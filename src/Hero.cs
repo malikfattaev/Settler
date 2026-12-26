@@ -48,8 +48,6 @@ public class Hero
     private float _turnDelay;
     private Vector2 _position;
     private Vector2 _velocity;
-    private KeyboardState _previousKeyboard;
-    private bool _isCrouching;
 
     // From 0 when standing to 1 when fully crouched.
     private float _crouchDepth;
@@ -83,12 +81,13 @@ public class Hero
         var movement = ReadMovement(keyboard);
         var isMoving = movement != Vector2.Zero;
         var isRunning = isMoving && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift));
+        var isCrouching = !isRunning && keyboard.IsKeyDown(Keys.C);
 
-        UpdateCrouch(elapsed, keyboard, isRunning);
+        UpdateCrouchDepth(elapsed, isCrouching);
 
         if (isMoving)
         {
-            Play(isRunning ? _run : _isCrouching ? _crouchWalk : _walk);
+            Play(isRunning ? _run : isCrouching ? _crouchWalk : _walk);
             Turn(GetDirection(movement), elapsed);
         }
         else if (_velocity == Vector2.Zero)
@@ -101,10 +100,10 @@ public class Hero
                 _position = Vector2.Round(_position);
             }
 
-            Play(_isCrouching ? _crouchIdle : _idle);
+            Play(isCrouching ? _crouchIdle : _idle);
         }
 
-        var speed = isRunning ? RunSpeed : _isCrouching ? CrouchSpeed : WalkSpeed;
+        var speed = isRunning ? RunSpeed : isCrouching ? CrouchSpeed : WalkSpeed;
         var targetVelocity = isMoving ? Vector2.Normalize(movement) * speed : Vector2.Zero;
 
         _velocity = Approach(_velocity, targetVelocity, Acceleration * elapsed);
@@ -112,7 +111,6 @@ public class Hero
 
         var advance = IsResting(_animation) ? elapsed : _velocity.Length() * elapsed;
         _progress = (_progress + advance / _animation.Length) % 1f;
-        _previousKeyboard = keyboard;
     }
 
     public void Draw(SpriteBatch spriteBatch)
@@ -134,17 +132,10 @@ public class Hero
         animation.Draw(spriteBatch, _position, FeetOrigin, _direction, progress, color);
     }
 
-    private void UpdateCrouch(float elapsed, KeyboardState keyboard, bool isRunning)
+    private void UpdateCrouchDepth(float elapsed, bool isCrouching)
     {
-        if (keyboard.IsKeyDown(Keys.C) && _previousKeyboard.IsKeyUp(Keys.C))
-            _isCrouching = !_isCrouching;
-
-        // Running always gets the hero back on their feet.
-        if (isRunning)
-            _isCrouching = false;
-
         var change = elapsed / CrouchDuration;
-        _crouchDepth = MathHelper.Clamp(_crouchDepth + (_isCrouching ? change : -change), 0f, 1f);
+        _crouchDepth = MathHelper.Clamp(_crouchDepth + (isCrouching ? change : -change), 0f, 1f);
     }
 
     private bool IsResting(Animation animation)
