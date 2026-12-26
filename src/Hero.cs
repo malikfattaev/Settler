@@ -11,6 +11,9 @@ public class Hero
     private const float WalkSpeed = 45f;
     private const float RunSpeed = 100f;
 
+    // Below this speed the hero stands, for example when something blocks the way.
+    private const float MinStrideSpeed = 5f;
+
     // Speed change in pixels per second, per second.
     private const float Acceleration = 700f;
 
@@ -28,6 +31,10 @@ public class Hero
     private static readonly Point FrameSize = new(64, 64);
     private static readonly Vector2 FeetOrigin = new(32, 58);
     private static readonly Vector2 FeetToCenter = new(0, -25);
+    private static readonly Point BodySize = new(20, 48);
+
+    // Half size of the space the feet take on the ground.
+    private static readonly Vector2 Footprint = new(7, 4);
 
     // The boots reach this far towards the viewer from the point between the feet.
     private const float BootReach = 7f;
@@ -67,13 +74,16 @@ public class Hero
 
     public Vector2 Center => _position + FeetToCenter;
 
+    /// <summary>Area the hero takes on screen.</summary>
+    public Rectangle Body => new(Center.ToPoint() - BodySize / new Point(2), BodySize);
+
     /// <summary>Objects rooted above this line are behind the hero, the rest are in front.</summary>
     public float Depth => _position.Y + BootReach;
 
     /// <summary>Current speed in pixels per second.</summary>
     public float Speed => _velocity.Length();
 
-    public void Update(float elapsed)
+    public void Update(float elapsed, Forest forest)
     {
         var movement = ReadMovement();
         var isMoving = movement != Vector2.Zero;
@@ -82,29 +92,27 @@ public class Hero
 
         UpdateCrouchDepth(elapsed, isCrouching);
 
-        if (isMoving)
-        {
-            Play(isRunning ? _run : isCrouching ? _crouchWalk : _walk);
-            Turn(GetDirection(movement), elapsed);
-        }
-        else if (_velocity == Vector2.Zero)
-        {
-            if (!IsResting(_animation))
-            {
-                _turnDelay = 0f;
-
-                // Resting on a whole pixel keeps the picture sharp while the hero stands.
-                _position = Vector2.Round(_position);
-            }
-
-            Play(isCrouching ? _crouchIdle : _idle);
-        }
-
         var speed = isRunning ? RunSpeed : isCrouching ? CrouchSpeed : WalkSpeed;
         var targetVelocity = isMoving ? Vector2.Normalize(movement) * speed : Vector2.Zero;
 
         _velocity = Approach(_velocity, targetVelocity, Acceleration * elapsed);
-        _position += _velocity * elapsed;
+        Move(elapsed, forest);
+
+        if (isMoving)
+            Turn(GetDirection(movement), elapsed);
+
+        if (Speed < MinStrideSpeed)
+            Play(isCrouching ? _crouchIdle : _idle);
+        else if (isMoving)
+            Play(isRunning ? _run : isCrouching ? _crouchWalk : _walk);
+
+        if (!isMoving && _velocity == Vector2.Zero)
+        {
+            _turnDelay = 0f;
+
+            // Resting on a whole pixel keeps the picture sharp while the hero stands.
+            _position = Vector2.Round(_position);
+        }
 
         var advance = IsResting(_animation) ? elapsed : _velocity.Length() * elapsed;
         _progress = (_progress + advance / _animation.Length) % 1f;
@@ -127,6 +135,18 @@ public class Hero
         var progress = isChangingPose ? _crouchDepth : _progress;
 
         animation.Draw(spriteBatch, position, FeetOrigin, _direction, progress, color, layerDepth);
+    }
+
+    private void Move(float elapsed, Forest forest)
+    {
+        var start = _position;
+        _position += _velocity * elapsed;
+
+        if (forest.TryPushOut(ref _position, ref _velocity, Footprint))
+            return;
+
+        _position = start;
+        _velocity = Vector2.Zero;
     }
 
     private void UpdateCrouchDepth(float elapsed, bool isCrouching)

@@ -12,6 +12,15 @@ public class Shadows
     private const float LengthX = 0.45f;
     private const float LengthY = 0.4f;
 
+    /// <summary>Clears the shade under everything drawn with it.</summary>
+    public static readonly BlendState Erase = new()
+    {
+        ColorSourceBlend = Blend.Zero,
+        ColorDestinationBlend = Blend.InverseSourceAlpha,
+        AlphaSourceBlend = Blend.Zero,
+        AlphaDestinationBlend = Blend.InverseSourceAlpha
+    };
+
     private readonly GraphicsDevice _graphicsDevice;
     private readonly RenderTarget2D _target;
 

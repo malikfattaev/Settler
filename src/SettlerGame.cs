@@ -14,6 +14,7 @@ public class SettlerGame : Game
     private Canvas _canvas;
     private Ground _ground;
     private TallGrass _tallGrass;
+    private Forest _forest;
     private Hero _hero;
     private Shadows _shadows;
     private Sunlight _sunlight;
@@ -39,6 +40,7 @@ public class SettlerGame : Game
         _canvas = new Canvas(GraphicsDevice);
         _ground = new Ground(Content);
         _tallGrass = new TallGrass(Content);
+        _forest = new Forest(Content);
         _hero = new Hero(Content, Vector2.Zero);
         _shadows = new Shadows(GraphicsDevice);
         _sunlight = new Sunlight(Content);
@@ -52,7 +54,8 @@ public class SettlerGame : Game
         if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || PhysicalKeyboard.IsKeyDown(Key.Escape))
             Exit();
 
-        _hero.Update(elapsed);
+        _hero.Update(elapsed, _forest);
+        _forest.Update(elapsed, _hero.Body, _hero.Depth);
         _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
@@ -65,7 +68,7 @@ public class SettlerGame : Game
         var visibleArea = _camera.VisibleArea;
         var transform = _camera.Transform * _canvas.Transform;
 
-        DrawShadows();
+        DrawShadows(visibleArea);
 
         _canvas.Begin();
 
@@ -75,6 +78,7 @@ public class SettlerGame : Game
 
         _spriteBatch.Begin(SpriteSortMode.FrontToBack, samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _tallGrass.Draw(_spriteBatch, visibleArea);
+        _forest.Draw(_spriteBatch, visibleArea);
         _hero.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
 
@@ -89,7 +93,7 @@ public class SettlerGame : Game
         base.Draw(gameTime);
     }
 
-    private void DrawShadows()
+    private void DrawShadows(Rectangle visibleArea)
     {
         _shadows.Begin();
 
@@ -97,7 +101,16 @@ public class SettlerGame : Game
             samplerState: SamplerState.PointClamp,
             rasterizerState: RasterizerState.CullNone,
             transformMatrix: Shadows.Projection * _camera.Transform);
+        _forest.DrawShadows(_spriteBatch, visibleArea);
         _hero.DrawShadow(_spriteBatch);
+        _spriteBatch.End();
+
+        // The shade lies on the ground, not on the trees that stand over it.
+        _spriteBatch.Begin(
+            blendState: Shadows.Erase,
+            samplerState: SamplerState.PointClamp,
+            transformMatrix: _camera.Transform);
+        _forest.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
     }
 }
