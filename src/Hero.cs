@@ -19,6 +19,7 @@ public class Hero
 
     private static readonly Point FrameSize = new(64, 64);
     private static readonly Vector2 FeetOrigin = new(32, 58);
+    private static readonly Vector2 FeetToCenter = new(0, -25);
 
     private readonly Animation _idle;
     private readonly Animation _walk;
@@ -39,7 +40,9 @@ public class Hero
         _position = position;
     }
 
-    public void Update(float elapsed, KeyboardState keyboard, Vector2 worldSize)
+    public Vector2 Center => _position + FeetToCenter;
+
+    public void Update(float elapsed, KeyboardState keyboard)
     {
         var movement = ReadMovement(keyboard);
 
@@ -55,7 +58,6 @@ public class Hero
             Play(isRunning ? _run : _walk);
             _direction = Face(movement);
             _position += Vector2.Normalize(movement) * speed * elapsed;
-            _position = Vector2.Clamp(_position, Vector2.Zero, worldSize);
         }
 
         _progress = (_progress + elapsed / _animation.Duration) % 1f;

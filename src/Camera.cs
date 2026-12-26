@@ -1,0 +1,51 @@
+using System;
+using Microsoft.Xna.Framework;
+
+namespace Settler;
+
+/// <summary>Follows a target like a critically damped spring: eases in, catches up and settles without overshoot.</summary>
+public class Camera
+{
+    private const float Zoom = 2f;
+
+    // Higher values make the camera catch up faster.
+    private const float FollowSpeed = 5f;
+
+    private readonly Vector2 _viewSize;
+
+    private Vector2 _position;
+    private Vector2 _velocity;
+
+    public Camera(Point viewportSize, Vector2 position)
+    {
+        _viewSize = viewportSize.ToVector2() / Zoom;
+        _position = position;
+    }
+
+    private Vector2 TopLeft => _position - _viewSize / 2;
+
+    public Matrix Transform => Matrix.CreateTranslation(new Vector3(-TopLeft, 0f)) * Matrix.CreateScale(Zoom, Zoom, 1f);
+
+    /// <summary>Part of the world on screen, expanded to whole pixels.</summary>
+    public Rectangle VisibleArea
+    {
+        get
+        {
+            var min = Vector2.Floor(TopLeft).ToPoint();
+            var max = Vector2.Ceiling(TopLeft + _viewSize).ToPoint();
+
+            return new Rectangle(min, max - min);
+        }
+    }
+
+    public void Follow(Vector2 target, float elapsed)
+    {
+        // Exact solution of the spring equation, so the motion is the same at any frame rate.
+        var offset = _position - target;
+        var momentum = (_velocity + FollowSpeed * offset) * elapsed;
+        var decay = MathF.Exp(-FollowSpeed * elapsed);
+
+        _position = target + (offset + momentum) * decay;
+        _velocity = (_velocity - FollowSpeed * momentum) * decay;
+    }
+}
