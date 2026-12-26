@@ -11,16 +11,16 @@ public class Animation
     private readonly Point _frameSize;
     private readonly int _frameCount;
 
-    public Animation(Texture2D texture, Point frameSize, float frameDuration)
+    public Animation(Texture2D texture, Point frameSize, float frameLength)
     {
         _texture = texture;
         _frameSize = frameSize;
         _frameCount = texture.Width / frameSize.X;
-        Duration = _frameCount * frameDuration;
+        Length = _frameCount * frameLength;
     }
 
-    /// <summary>Length of the full loop in seconds.</summary>
-    public float Duration { get; }
+    /// <summary>Length of the full loop, in the units its frames are measured in: seconds or travelled pixels.</summary>
+    public float Length { get; }
 
     /// <param name="progress">Position in the loop, from 0 to 1.</param>
     public void Draw(SpriteBatch spriteBatch, Vector2 position, Vector2 origin, Direction direction, float progress)
