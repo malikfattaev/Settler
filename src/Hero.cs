@@ -44,6 +44,9 @@ public class Hero
         _position = position;
     }
 
+    /// <summary>Point where the hero touches the ground.</summary>
+    public Vector2 Feet => _position;
+
     public Vector2 Center => _position + FeetToCenter;
 
     public void Update(float elapsed, KeyboardState keyboard)

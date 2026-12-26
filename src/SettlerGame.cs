@@ -10,6 +10,7 @@ public class SettlerGame : Game
     private SpriteBatch _spriteBatch;
     private Canvas _canvas;
     private Ground _ground;
+    private TallGrass _tallGrass;
     private Hero _hero;
     private Camera _camera;
 
@@ -28,6 +29,7 @@ public class SettlerGame : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _canvas = new Canvas(GraphicsDevice);
         _ground = new Ground(Content);
+        _tallGrass = new TallGrass(Content);
         _hero = new Hero(Content, Vector2.Zero);
         _camera = new Camera(GraphicsDevice.Viewport.Bounds.Size, _hero.Center);
     }
@@ -48,16 +50,19 @@ public class SettlerGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
+        var visibleArea = _camera.VisibleArea;
         var transform = _camera.Transform * _canvas.Transform;
 
         _canvas.Begin();
 
         _spriteBatch.Begin(samplerState: SamplerState.PointWrap, transformMatrix: transform);
-        _ground.Draw(_spriteBatch, _camera.VisibleArea);
+        _ground.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
 
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
+        _tallGrass.DrawBehind(_spriteBatch, visibleArea, _hero.Feet.Y);
         _hero.Draw(_spriteBatch);
+        _tallGrass.DrawInFront(_spriteBatch, visibleArea, _hero.Feet.Y);
         _spriteBatch.End();
 
         _canvas.End(_spriteBatch);
