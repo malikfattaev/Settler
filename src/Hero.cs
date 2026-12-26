@@ -20,6 +20,10 @@ public class Hero
 
     private const float IdleFrameDuration = 1f / 6f;
 
+    private const float ShadowOpacity = 0.2f;
+
+    private static readonly Vector3 SunColor = new(0.22f, 0.18f, 0.12f);
+
     private static readonly Point FrameSize = new(64, 64);
     private static readonly Vector2 FeetOrigin = new(32, 58);
     private static readonly Vector2 FeetToCenter = new(0, -25);
@@ -77,9 +81,23 @@ public class Hero
         _progress = (_progress + advance / _animation.Length) % 1f;
     }
 
-    public void Draw(SpriteBatch spriteBatch)
+    /// <param name="brightness">Strength of the sunlight falling on the hero, from 0 to 1.</param>
+    public void Draw(SpriteBatch spriteBatch, float brightness)
     {
-        _animation.Draw(spriteBatch, _position, FeetOrigin, _direction, _progress);
+        Draw(spriteBatch, Color.White);
+
+        // With zero alpha the sprite is added on top of itself, which lights it up.
+        Draw(spriteBatch, new Color(SunColor * brightness) { A = 0 });
+    }
+
+    public void DrawShadow(SpriteBatch spriteBatch)
+    {
+        Draw(spriteBatch, Color.Black * ShadowOpacity);
+    }
+
+    private void Draw(SpriteBatch spriteBatch, Color color)
+    {
+        _animation.Draw(spriteBatch, _position, FeetOrigin, _direction, _progress, color);
     }
 
     private static Vector2 ReadMovement(KeyboardState keyboard)
