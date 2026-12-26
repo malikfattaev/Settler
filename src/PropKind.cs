@@ -1,9 +1,10 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>A kind of object that stands in the world. Its texture has a column for every look.</summary>
+/// <summary>A kind of object that stands in the world. Its texture has a column for every look and a row for every lean from left to right.</summary>
 public class PropKind
 {
     // Empty rows of the texture below the object.
@@ -12,14 +13,17 @@ public class PropKind
     private readonly Texture2D _texture;
     private readonly Point _size;
     private readonly Vector2 _origin;
+    private readonly int _maxLean;
 
-    /// <param name="footprint">Half size of the solid part on the ground.</param>
+    /// <param name="footprint">Half size of the part that touches the ground.</param>
     /// <param name="crown">Part of the texture that rises over whoever stands behind. Empty for low objects.</param>
-    public PropKind(Texture2D texture, int width, Vector2 footprint, Rectangle crown = default)
+    /// <param name="maxLean">How many pixels the top of a soft object can lean to a side. Zero for solid objects.</param>
+    public PropKind(Texture2D texture, int width, Vector2 footprint, Rectangle crown = default, int maxLean = 0)
     {
         _texture = texture;
-        _size = new Point(width, texture.Height);
-        _origin = new Vector2(width / 2, texture.Height - BaseMargin - footprint.Y);
+        _maxLean = maxLean;
+        _size = new Point(width, texture.Height / (maxLean * 2 + 1));
+        _origin = new Vector2(width / 2, _size.Y - BaseMargin - footprint.Y);
 
         VariantCount = texture.Width / width;
         Footprint = footprint;
@@ -30,14 +34,19 @@ public class PropKind
 
     public int VariantCount { get; }
 
+    /// <summary>Solid objects stop whoever walks into them, soft ones lean and let through.</summary>
+    public bool IsSolid => _maxLean == 0;
+
     public Vector2 Footprint { get; }
 
     /// <summary>Crown relative to the root.</summary>
     public Rectangle Crown { get; }
 
-    public void Draw(SpriteBatch spriteBatch, Vector2 root, int variant, Color color, float layerDepth)
+    /// <param name="lean">From -1, all the way to the left, to 1, all the way to the right.</param>
+    public void Draw(SpriteBatch spriteBatch, Vector2 root, int variant, float lean, Color color, float layerDepth)
     {
-        var source = new Rectangle(new Point(variant, 0) * _size, _size);
+        var leanRow = Math.Clamp((int)MathF.Round(lean * _maxLean), -_maxLean, _maxLean) + _maxLean;
+        var source = new Rectangle(new Point(variant, leanRow) * _size, _size);
 
         spriteBatch.Draw(_texture, root, source, color, 0f, _origin, 1f, SpriteEffects.None, layerDepth);
     }

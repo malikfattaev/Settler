@@ -55,7 +55,7 @@ public class SettlerGame : Game
             Exit();
 
         _hero.Update(elapsed, _forest);
-        _forest.Update(elapsed, _hero.Body, _hero.Depth);
+        _forest.Update(elapsed, _hero);
         _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);

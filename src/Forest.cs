@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>Trees, bushes, rocks and stumps scattered over the world, at most one per grid cell. Nobody can walk through them.</summary>
+/// <summary>Trees, bushes, rocks and stumps scattered over the world, at most one per grid cell. Bushes sway when walked through, the rest is solid.</summary>
 public class Forest
 {
     // Size of dense and sparse areas, and of groves where one kind of tree prevails.
@@ -44,11 +44,16 @@ public class Forest
     private static readonly Point ReachBefore = new(180, 110);
     private static readonly Point ReachAfter = new(70, 240);
 
+    // Half size of the area around the feet where bushes are touched.
+    private static readonly Vector2 TouchReach = new(30, 18);
+
     private readonly PropKind[] _trees;
     private readonly PropKind[] _lowProps;
 
     // Only trees that are not fully opaque.
     private readonly Dictionary<Point, float> _fadedTrees = new();
+
+    private readonly Sway _sway = new(TouchReach);
 
     public Forest(ContentManager content)
     {
@@ -60,7 +65,7 @@ public class Forest
         ];
         _lowProps =
         [
-            new PropKind(content.Load<Texture2D>("Nature/Bush"), 60, new Vector2(18, 6)),
+            new PropKind(content.Load<Texture2D>("Nature/Bush"), 60, new Vector2(18, 6), maxLean: 8),
             new PropKind(content.Load<Texture2D>("Nature/Rock"), 60, new Vector2(18, 7)),
             new PropKind(content.Load<Texture2D>("Nature/Stump"), 44, new Vector2(11, 6))
         ];
@@ -80,26 +85,12 @@ public class Forest
         ScatterY
     }
 
-    /// <summary>Fades the trees whose crowns hide somebody standing at the given depth.</summary>
-    public void Update(float elapsed, Rectangle body, float depth)
+    public void Update(float elapsed, Hero hero)
     {
-        var hiding = GetProps(body).Where(prop => Hides(prop, body, depth)).Select(prop => prop.Cell).ToHashSet();
-        var hidingOpacity = 1f - MathF.Pow(1f - FadedOpacity, 1f / Math.Max(hiding.Count, 1));
+        var bushes = GetProps(new Rectangle(hero.Feet.ToPoint(), Point.Zero)).Where(prop => !prop.Kind.IsSolid);
 
-        foreach (var cell in hiding)
-            _fadedTrees.TryAdd(cell, 1f);
-
-        foreach (var (cell, opacity) in _fadedTrees)
-        {
-            var target = hiding.Contains(cell) ? hidingOpacity : 1f;
-            var maxChange = FadeSpeed * elapsed;
-            var newOpacity = opacity + Math.Clamp(target - opacity, -maxChange, maxChange);
-
-            if (newOpacity < 1f)
-                _fadedTrees[cell] = newOpacity;
-            else
-                _fadedTrees.Remove(cell);
-        }
+        _sway.Update(elapsed, hero.Feet, hero.Speed, bushes.Select(prop => (prop.Cell, prop.Root)));
+        FadeCrowns(elapsed, hero.Body, hero.Depth);
     }
 
     /// <summary>Moves a body out of solid objects and takes away the speed it had towards them, so it slides along.</summary>
@@ -112,6 +103,9 @@ public class Forest
 
             foreach (var prop in GetProps(new Rectangle(position.ToPoint(), Point.Zero)))
             {
+                if (!prop.Kind.IsSolid)
+                    continue;
+
                 var radii = prop.Kind.Footprint + bodyFootprint;
                 var offset = (position - prop.Root) / radii;
                 var distance = offset.Length();
@@ -141,14 +135,14 @@ public class Forest
         {
             var color = Color.White * _fadedTrees.GetValueOrDefault(prop.Cell, 1f);
 
-            prop.Kind.Draw(spriteBatch, prop.Root, prop.Variant, color, DepthOrder.At(prop.Front, visibleArea));
+            prop.Kind.Draw(spriteBatch, prop.Root, prop.Variant, _sway.GetLean(prop.Cell), color, DepthOrder.At(prop.Front, visibleArea));
         }
     }
 
     public void DrawShadows(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
         foreach (var prop in GetProps(visibleArea))
-            prop.Kind.Draw(spriteBatch, Shadows.GetSource(prop.Root), prop.Variant, Color.Black, 0f);
+            prop.Kind.Draw(spriteBatch, Shadows.GetSource(prop.Root), prop.Variant, _sway.GetLean(prop.Cell), Color.Black, 0f);
     }
 
     private static bool Hides(Prop prop, Rectangle body, float depth)
@@ -162,6 +156,28 @@ public class Forest
     private static float GetRandom(Point cell, Seed seed)
     {
         return Noise.At(cell.X, cell.Y, (int)seed);
+    }
+
+    /// <summary>Fades the trees whose crowns hide somebody standing at the given depth.</summary>
+    private void FadeCrowns(float elapsed, Rectangle body, float depth)
+    {
+        var hiding = GetProps(body).Where(prop => Hides(prop, body, depth)).Select(prop => prop.Cell).ToHashSet();
+        var hidingOpacity = 1f - MathF.Pow(1f - FadedOpacity, 1f / Math.Max(hiding.Count, 1));
+
+        foreach (var cell in hiding)
+            _fadedTrees.TryAdd(cell, 1f);
+
+        foreach (var (cell, opacity) in _fadedTrees)
+        {
+            var target = hiding.Contains(cell) ? hidingOpacity : 1f;
+            var maxChange = FadeSpeed * elapsed;
+            var newOpacity = opacity + Math.Clamp(target - opacity, -maxChange, maxChange);
+
+            if (newOpacity < 1f)
+                _fadedTrees[cell] = newOpacity;
+            else
+                _fadedTrees.Remove(cell);
+        }
     }
 
     /// <summary>Everything that stands in the area or reaches it with its crown or shadow.</summary>
