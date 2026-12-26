@@ -21,12 +21,6 @@ public class TallGrass
     private const int MaxLean = 8;
     private const int LeanCount = MaxLean * 2 + 1;
 
-    // Swaying in radians per second, its delay between neighbouring tufts in radians per pixel,
-    // and the strength it gains with every pixel per second of the walker's speed.
-    private const float SwaySpeed = 10f;
-    private const float SwayDelay = 0.05f;
-    private const float SwayPerSpeed = 0.009f;
-
     private static readonly Point CellSize = new(12, 8);
     private static readonly Vector2 MaxScatter = new(5, 3);
     private static readonly Point TuftSize = new(32, 20);
@@ -38,10 +32,7 @@ public class TallGrass
     private readonly Texture2D _texture;
     private readonly int _variantCount;
 
-    // Only tufts in motion are tracked, the rest of the grass stands still.
-    private readonly Dictionary<Point, Spring> _movingTufts = new();
-
-    private float _swayPhase;
+    private readonly Sway _sway = new(TouchReach);
 
     public TallGrass(ContentManager content)
     {
@@ -59,22 +50,10 @@ public class TallGrass
         ScatterY
     }
 
-    /// <summary>Sways the tufts around the feet. The faster the feet move, the stronger the sway.</summary>
+    /// <summary>Sways the tufts around the feet.</summary>
     public void Update(float elapsed, Vector2 feet, float speed)
     {
-        _swayPhase = (_swayPhase + SwaySpeed * elapsed) % MathHelper.TwoPi;
-
-        if (speed > 0f)
-            TouchTufts(feet);
-
-        foreach (var (cell, spring) in _movingTufts)
-        {
-            var sway = GetSway(cell, feet, speed);
-            spring.Update(sway, elapsed);
-
-            if (sway == 0f && spring.IsAtRest)
-                _movingTufts.Remove(cell);
-        }
+        _sway.Update(elapsed, feet, speed, GetTuftsAround(feet));
     }
 
     /// <summary>Whether tall grass covers the given place.</summary>
@@ -129,15 +108,7 @@ public class TallGrass
         return Noise.At(cell.X, cell.Y, (int)seed);
     }
 
-    /// <summary>How close the feet are to a tuft, from 0 when out of reach to 1 when right on it.</summary>
-    private static float GetTouch(Point cell, Vector2 feet)
-    {
-        var distance = ((GetRoot(cell) - feet) / TouchReach).Length();
-
-        return MathF.Max(0f, 1f - distance);
-    }
-
-    private void TouchTufts(Vector2 feet)
+    private static IEnumerable<(Point Cell, Vector2 Root)> GetTuftsAround(Vector2 feet)
     {
         var reach = TouchReach + MaxScatter;
         var first = ToCell(feet - reach);
@@ -149,17 +120,10 @@ public class TallGrass
             {
                 var cell = new Point(column, row);
 
-                if (Grows(cell) && GetTouch(cell, feet) > 0f)
-                    _movingTufts.TryAdd(cell, new Spring());
+                if (Grows(cell))
+                    yield return (cell, GetRoot(cell));
             }
         }
-    }
-
-    private float GetSway(Point cell, Vector2 feet, float speed)
-    {
-        var strength = MathF.Sqrt(GetTouch(cell, feet)) * speed * SwayPerSpeed;
-
-        return strength * MathF.Sin(_swayPhase - GetRoot(cell).X * SwayDelay);
     }
 
     private void DrawTuft(SpriteBatch spriteBatch, Point cell, Rectangle visibleArea)
@@ -167,8 +131,7 @@ public class TallGrass
         var root = GetRoot(cell);
         var variant = (int)(GetRandom(cell, Seed.Variant) * _variantCount);
         var isFlowering = GetRandom(cell, Seed.Flower) < FlowerChance;
-        var bend = _movingTufts.TryGetValue(cell, out var spring) ? spring.Value : 0f;
-        var lean = Math.Clamp((int)MathF.Round(bend * MaxLean), -MaxLean, MaxLean);
+        var lean = Math.Clamp((int)MathF.Round(_sway.GetLean(cell) * MaxLean), -MaxLean, MaxLean);
         var frame = lean + MaxLean + (isFlowering ? LeanCount : 0);
         var source = new Rectangle(new Point(variant, frame) * TuftSize, TuftSize);
 
