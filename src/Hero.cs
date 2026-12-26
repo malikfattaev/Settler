@@ -69,6 +69,9 @@ public class Hero
 
     public Vector2 Center => _position + FeetToCenter;
 
+    /// <summary>Current speed in pixels per second.</summary>
+    public float Speed => _velocity.Length();
+
     public void Update(float elapsed, KeyboardState keyboard)
     {
         var movement = ReadMovement(keyboard);

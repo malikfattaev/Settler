@@ -1,5 +1,4 @@
 using System;
-using Microsoft.Xna.Framework;
 
 namespace Settler;
 
@@ -14,13 +13,13 @@ public class Spring
 
     private const float RestThreshold = 0.02f;
 
-    private Vector2 _velocity;
+    private float _velocity;
 
-    public Vector2 Value { get; private set; }
+    public float Value { get; private set; }
 
-    public bool IsAtRest => Value.Length() < RestThreshold && _velocity.Length() < RestThreshold;
+    public bool IsAtRest => MathF.Abs(Value) < RestThreshold && MathF.Abs(_velocity) < RestThreshold;
 
-    public void Update(Vector2 target, float elapsed)
+    public void Update(float target, float elapsed)
     {
         var step = MathF.Min(elapsed, MaxStep);
 

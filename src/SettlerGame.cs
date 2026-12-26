@@ -52,7 +52,7 @@ public class SettlerGame : Game
             Exit();
 
         _hero.Update(elapsed, keyboard);
-        _tallGrass.Update(elapsed, _hero.Feet);
+        _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
 
