@@ -8,6 +8,7 @@ public class SettlerGame : Game
 {
     private GraphicsDeviceManager _graphics;
     private SpriteBatch _spriteBatch;
+    private Canvas _canvas;
     private Ground _ground;
     private Hero _hero;
     private Camera _camera;
@@ -25,6 +26,7 @@ public class SettlerGame : Game
     protected override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
+        _canvas = new Canvas(GraphicsDevice);
         _ground = new Ground(Content);
         _hero = new Hero(Content, Vector2.Zero);
         _camera = new Camera(GraphicsDevice.Viewport.Bounds.Size, _hero.Center);
@@ -46,13 +48,19 @@ public class SettlerGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
-        _spriteBatch.Begin(samplerState: SamplerState.PointWrap, transformMatrix: _camera.Transform);
+        var transform = _camera.Transform * _canvas.Transform;
+
+        _canvas.Begin();
+
+        _spriteBatch.Begin(samplerState: SamplerState.PointWrap, transformMatrix: transform);
         _ground.Draw(_spriteBatch, _camera.VisibleArea);
         _spriteBatch.End();
 
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: _camera.Transform);
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _hero.Draw(_spriteBatch);
         _spriteBatch.End();
+
+        _canvas.End(_spriteBatch);
 
         base.Draw(gameTime);
     }
