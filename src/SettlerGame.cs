@@ -6,6 +6,9 @@ namespace Settler;
 
 public class SettlerGame : Game
 {
+    private const int WindowWidth = 1280;
+    private const int WindowHeight = 720;
+
     private GraphicsDeviceManager _graphics;
     private SpriteBatch _spriteBatch;
     private Canvas _canvas;
@@ -18,7 +21,11 @@ public class SettlerGame : Game
 
     public SettlerGame()
     {
-        _graphics = new GraphicsDeviceManager(this);
+        _graphics = new GraphicsDeviceManager(this)
+        {
+            PreferredBackBufferWidth = WindowWidth,
+            PreferredBackBufferHeight = WindowHeight
+        };
         Content.RootDirectory = "Assets";
         IsMouseVisible = true;
 

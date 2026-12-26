@@ -6,7 +6,7 @@ namespace Settler;
 /// <summary>Follows a target like a critically damped spring: eases in, catches up and settles without overshoot.</summary>
 public class Camera
 {
-    private const float Zoom = 2f;
+    private const float Zoom = 1.5f;
 
     // Higher values make the camera catch up faster.
     private const float FollowSpeed = 9f;
