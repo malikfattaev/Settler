@@ -16,6 +16,9 @@ public class TallGrass
     private const float EdgeDetailSize = 22f;
     private const float EdgeDetailWeight = 0.3f;
 
+    // Angle in radians at the strongest wind.
+    private const float MaxLean = 0.3f;
+
     private static readonly Point CellSize = new(12, 8);
     private static readonly Vector2 MaxScatter = new(5, 3);
     private static readonly Point TuftSize = new(24, 20);
@@ -41,15 +44,15 @@ public class TallGrass
     }
 
     /// <summary>Draws tufts rooted above the given depth, farther from the viewer.</summary>
-    public void DrawBehind(SpriteBatch spriteBatch, Rectangle area, float depth)
+    public void DrawBehind(SpriteBatch spriteBatch, Rectangle area, float depth, Wind wind)
     {
-        DrawRows(spriteBatch, area, FloorDivide(area.Top, CellSize.Y), LastRowBehind(depth));
+        DrawRows(spriteBatch, area, FloorDivide(area.Top, CellSize.Y), LastRowBehind(depth), wind);
     }
 
     /// <summary>Draws tufts rooted below the given depth, closer to the viewer.</summary>
-    public void DrawInFront(SpriteBatch spriteBatch, Rectangle area, float depth)
+    public void DrawInFront(SpriteBatch spriteBatch, Rectangle area, float depth, Wind wind)
     {
-        DrawRows(spriteBatch, area, LastRowBehind(depth) + 1, FloorDivide(area.Bottom + TuftSize.Y, CellSize.Y));
+        DrawRows(spriteBatch, area, LastRowBehind(depth) + 1, FloorDivide(area.Bottom + TuftSize.Y, CellSize.Y), wind);
     }
 
     private static int LastRowBehind(float depth)
@@ -72,7 +75,7 @@ public class TallGrass
         return density < Coverage;
     }
 
-    private void DrawRows(SpriteBatch spriteBatch, Rectangle area, int firstRow, int lastRow)
+    private void DrawRows(SpriteBatch spriteBatch, Rectangle area, int firstRow, int lastRow, Wind wind)
     {
         var firstColumn = FloorDivide(area.Left - TuftSize.X, CellSize.X);
         var lastColumn = FloorDivide(area.Right + TuftSize.X, CellSize.X);
@@ -80,11 +83,11 @@ public class TallGrass
         for (var row = firstRow; row <= lastRow; row++)
         {
             for (var column = firstColumn; column <= lastColumn; column++)
-                DrawTuft(spriteBatch, column, row);
+                DrawTuft(spriteBatch, column, row, wind);
         }
     }
 
-    private void DrawTuft(SpriteBatch spriteBatch, int column, int row)
+    private void DrawTuft(SpriteBatch spriteBatch, int column, int row, Wind wind)
     {
         var position = new Vector2(column * CellSize.X, row * CellSize.Y);
 
@@ -100,7 +103,8 @@ public class TallGrass
         var variant = (int)(Noise.At(column, row, (int)Seed.Variant) * _variantCount);
         var isFlowering = Noise.At(column, row, (int)Seed.Flower) < FlowerChance;
         var source = new Rectangle(new Point(variant, isFlowering ? 1 : 0) * TuftSize, TuftSize);
+        var angle = wind.GetLean(position) * MaxLean;
 
-        spriteBatch.Draw(_texture, position, source, Color.White, 0f, RootOrigin, 1f, SpriteEffects.None, 0f);
+        spriteBatch.Draw(_texture, position, source, Color.White, angle, RootOrigin, 1f, SpriteEffects.None, 0f);
     }
 }
