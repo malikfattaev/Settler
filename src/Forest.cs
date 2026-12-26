@@ -28,7 +28,7 @@ public class Forest
     // Low objects would drown in tall grass growing right in front of them.
     private const float GrassClearance = 14f;
 
-    // Crowns fade while they hide the hero, together down to this opacity however many there are.
+    // Trees fade to this opacity while their crowns hide the hero.
     private const float FadedOpacity = 0.35f;
 
     // In opacity per second.
@@ -147,10 +147,7 @@ public class Forest
 
     private static bool Hides(Prop prop, Rectangle body, float depth)
     {
-        var crown = prop.Kind.Crown;
-        crown.Offset(prop.Root);
-
-        return prop.Front.Y > depth && crown.Intersects(body);
+        return prop.Front.Y > depth && prop.Kind.Covers(body, prop.Root);
     }
 
     private static float GetRandom(Point cell, Seed seed)
@@ -162,14 +159,13 @@ public class Forest
     private void FadeCrowns(float elapsed, Rectangle body, float depth)
     {
         var hiding = GetProps(body).Where(prop => Hides(prop, body, depth)).Select(prop => prop.Cell).ToHashSet();
-        var hidingOpacity = 1f - MathF.Pow(1f - FadedOpacity, 1f / Math.Max(hiding.Count, 1));
 
         foreach (var cell in hiding)
             _fadedTrees.TryAdd(cell, 1f);
 
         foreach (var (cell, opacity) in _fadedTrees)
         {
-            var target = hiding.Contains(cell) ? hidingOpacity : 1f;
+            var target = hiding.Contains(cell) ? FadedOpacity : 1f;
             var maxChange = FadeSpeed * elapsed;
             var newOpacity = opacity + Math.Clamp(target - opacity, -maxChange, maxChange);
 
