@@ -32,6 +32,9 @@ public class Hero
     private static readonly Vector2 FeetOrigin = new(32, 58);
     private static readonly Vector2 FeetToCenter = new(0, -25);
 
+    // The boots reach this far towards the viewer from the point between the feet.
+    private const float BootReach = 7f;
+
     private readonly Animation _idle;
     private readonly Animation _walk;
     private readonly Animation _run;
@@ -68,6 +71,9 @@ public class Hero
     public Vector2 Feet => _position;
 
     public Vector2 Center => _position + FeetToCenter;
+
+    /// <summary>Objects rooted above this line are behind the hero, the rest are in front.</summary>
+    public float Depth => _position.Y + BootReach;
 
     /// <summary>Current speed in pixels per second.</summary>
     public float Speed => _velocity.Length();

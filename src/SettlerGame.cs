@@ -71,9 +71,9 @@ public class SettlerGame : Game
         _spriteBatch.End();
 
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
-        _tallGrass.DrawBehind(_spriteBatch, visibleArea, _hero.Feet.Y);
+        _tallGrass.DrawBehind(_spriteBatch, visibleArea, _hero.Depth);
         _hero.Draw(_spriteBatch);
-        _tallGrass.DrawInFront(_spriteBatch, visibleArea, _hero.Feet.Y);
+        _tallGrass.DrawInFront(_spriteBatch, visibleArea, _hero.Depth);
         _spriteBatch.End();
 
         // The shadow falls towards the viewer, so it also covers the grass in front of the hero.
