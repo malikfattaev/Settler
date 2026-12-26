@@ -29,7 +29,7 @@ public class Forest
     private const float GrassClearance = 14f;
 
     // Trees fade to this opacity while their crowns hide the hero.
-    private const float FadedOpacity = 0.35f;
+    private const float FadedOpacity = 0.65f;
 
     // In opacity per second.
     private const float FadeSpeed = 3.5f;
@@ -84,6 +84,9 @@ public class Forest
         ScatterX,
         ScatterY
     }
+
+    /// <summary>How far the trees that hide the hero have faded, from 0 when nothing hides them to 1.</summary>
+    public float HeroCover => _fadedTrees.Values.Select(opacity => (1f - opacity) / (1f - FadedOpacity)).DefaultIfEmpty().Max();
 
     public void Update(float elapsed, Hero hero)
     {

@@ -80,6 +80,7 @@ public class SettlerGame : Game
         _tallGrass.Draw(_spriteBatch, visibleArea);
         _forest.Draw(_spriteBatch, visibleArea);
         _hero.Draw(_spriteBatch, visibleArea);
+        _hero.DrawThroughLeaves(_spriteBatch, _forest.HeroCover);
         _spriteBatch.End();
 
         _spriteBatch.Begin(transformMatrix: _canvas.Transform);

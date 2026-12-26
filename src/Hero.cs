@@ -28,6 +28,8 @@ public class Hero
     private const float DiagonalHoldTime = 0.08f;
     private const float CrouchDuration = 0.14f;
 
+    private const float ThroughLeavesOpacity = 0.5f;
+
     private static readonly Point FrameSize = new(64, 64);
     private static readonly Vector2 FeetOrigin = new(32, 58);
     private static readonly Vector2 FeetToCenter = new(0, -25);
@@ -121,6 +123,13 @@ public class Hero
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
         Draw(spriteBatch, _position, Color.White, DepthOrder.At(new Vector2(_position.X, Depth), visibleArea));
+    }
+
+    /// <summary>Shows the hero through the leaves above.</summary>
+    /// <param name="cover">How much the hero is hidden, from 0 to 1.</param>
+    public void DrawThroughLeaves(SpriteBatch spriteBatch, float cover)
+    {
+        Draw(spriteBatch, _position, Color.White * (cover * ThroughLeavesOpacity), 1f);
     }
 
     public void DrawShadow(SpriteBatch spriteBatch)
