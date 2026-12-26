@@ -20,6 +20,9 @@ public class Hero
 
     private const float IdleFrameDuration = 1f / 6f;
 
+    // In seconds.
+    private const float DiagonalHoldTime = 0.08f;
+
     private const float ShadowOpacity = 0.2f;
 
     private static readonly Point FrameSize = new(64, 64);
@@ -33,6 +36,7 @@ public class Hero
     private Animation _animation;
     private float _progress;
     private Direction _direction = Direction.Down;
+    private float _turnDelay;
     private Vector2 _position;
     private Vector2 _velocity;
 
@@ -61,12 +65,13 @@ public class Hero
             var isRunning = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
 
             Play(isRunning ? _run : _walk);
-            _direction = Face(movement);
+            Turn(GetDirection(movement), elapsed);
             targetVelocity = Vector2.Normalize(movement) * (isRunning ? RunSpeed : WalkSpeed);
         }
         else if (_velocity == Vector2.Zero && _animation != _idle)
         {
             Play(_idle);
+            _turnDelay = 0f;
 
             // Resting on a whole pixel keeps the picture sharp while the hero stands.
             _position = Vector2.Round(_position);
@@ -129,17 +134,41 @@ public class Hero
         _animation = animation;
     }
 
-    /// <summary>On diagonals keeps the current facing while it still matches the movement.</summary>
-    private Direction Face(Vector2 movement)
+    private void Turn(Direction direction, float elapsed)
     {
-        var horizontal = movement.X < 0 ? Direction.Left : Direction.Right;
-        var vertical = movement.Y < 0 ? Direction.Up : Direction.Down;
+        if (direction == _direction)
+        {
+            _turnDelay = 0f;
+            return;
+        }
 
-        if (movement.Y == 0)
-            return horizontal;
-        if (movement.X == 0)
-            return vertical;
+        _turnDelay += elapsed;
 
-        return _direction == vertical ? vertical : horizontal;
+        // Two keys are never released at once. The pause keeps the hero from twitching sideways when a diagonal move ends.
+        if (IsDiagonal(_direction) && !IsDiagonal(direction) && _turnDelay < DiagonalHoldTime)
+            return;
+
+        _direction = direction;
+        _turnDelay = 0f;
+    }
+
+    private static bool IsDiagonal(Direction direction)
+    {
+        return direction is Direction.DownLeft or Direction.DownRight or Direction.UpLeft or Direction.UpRight;
+    }
+
+    private static Direction GetDirection(Vector2 movement)
+    {
+        return (movement.X, movement.Y) switch
+        {
+            (< 0f, < 0f) => Direction.UpLeft,
+            (> 0f, < 0f) => Direction.UpRight,
+            (< 0f, > 0f) => Direction.DownLeft,
+            (> 0f, > 0f) => Direction.DownRight,
+            (< 0f, _) => Direction.Left,
+            (> 0f, _) => Direction.Right,
+            (_, < 0f) => Direction.Up,
+            _ => Direction.Down
+        };
     }
 }

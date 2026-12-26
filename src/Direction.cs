@@ -6,5 +6,9 @@ public enum Direction
     Down,
     Left,
     Right,
-    Up
+    Up,
+    DownLeft,
+    DownRight,
+    UpLeft,
+    UpRight
 }
