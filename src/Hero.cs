@@ -8,6 +8,7 @@ namespace Settler;
 public class Hero
 {
     // Speed in pixels per second.
+    private const float CrouchSpeed = 24f;
     private const float WalkSpeed = 45f;
     private const float RunSpeed = 100f;
 
@@ -15,6 +16,7 @@ public class Hero
     private const float Acceleration = 700f;
 
     // Distance the planted foot travels between two frames. Playback is tied to it so the feet don't slide.
+    private const float CrouchStep = 2.5f;
     private const float WalkStep = 3.5f;
     private const float RunStep = 6.5f;
 
@@ -22,6 +24,7 @@ public class Hero
 
     // In seconds.
     private const float DiagonalHoldTime = 0.08f;
+    private const float CrouchDuration = 0.14f;
 
     private const float ShadowOpacity = 0.2f;
 
@@ -32,6 +35,9 @@ public class Hero
     private readonly Animation _idle;
     private readonly Animation _walk;
     private readonly Animation _run;
+    private readonly Animation _crouchIdle;
+    private readonly Animation _crouchWalk;
+    private readonly Animation _crouchDown;
 
     private Animation _animation;
     private float _progress;
@@ -39,12 +45,20 @@ public class Hero
     private float _turnDelay;
     private Vector2 _position;
     private Vector2 _velocity;
+    private KeyboardState _previousKeyboard;
+    private bool _isCrouching;
+
+    // From 0 when standing to 1 when fully crouched.
+    private float _crouchDepth;
 
     public Hero(ContentManager content, Vector2 position)
     {
         _idle = new Animation(content.Load<Texture2D>("Hero/Idle"), FrameSize, IdleFrameDuration);
         _walk = new Animation(content.Load<Texture2D>("Hero/Walk"), FrameSize, WalkStep);
         _run = new Animation(content.Load<Texture2D>("Hero/Run"), FrameSize, RunStep);
+        _crouchIdle = new Animation(content.Load<Texture2D>("Hero/CrouchIdle"), FrameSize, IdleFrameDuration);
+        _crouchWalk = new Animation(content.Load<Texture2D>("Hero/CrouchWalk"), FrameSize, CrouchStep);
+        _crouchDown = new Animation(content.Load<Texture2D>("Hero/CrouchDown"), FrameSize, CrouchDuration);
 
         _animation = _idle;
         _position = position;
@@ -58,30 +72,38 @@ public class Hero
     public void Update(float elapsed, KeyboardState keyboard)
     {
         var movement = ReadMovement(keyboard);
-        var targetVelocity = Vector2.Zero;
+        var isMoving = movement != Vector2.Zero;
+        var isRunning = isMoving && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift));
 
-        if (movement != Vector2.Zero)
+        UpdateCrouch(elapsed, keyboard, isRunning);
+
+        if (isMoving)
         {
-            var isRunning = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
-
-            Play(isRunning ? _run : _walk);
+            Play(isRunning ? _run : _isCrouching ? _crouchWalk : _walk);
             Turn(GetDirection(movement), elapsed);
-            targetVelocity = Vector2.Normalize(movement) * (isRunning ? RunSpeed : WalkSpeed);
         }
-        else if (_velocity == Vector2.Zero && _animation != _idle)
+        else if (_velocity == Vector2.Zero)
         {
-            Play(_idle);
-            _turnDelay = 0f;
+            if (!IsResting(_animation))
+            {
+                _turnDelay = 0f;
 
-            // Resting on a whole pixel keeps the picture sharp while the hero stands.
-            _position = Vector2.Round(_position);
+                // Resting on a whole pixel keeps the picture sharp while the hero stands.
+                _position = Vector2.Round(_position);
+            }
+
+            Play(_isCrouching ? _crouchIdle : _idle);
         }
+
+        var speed = isRunning ? RunSpeed : _isCrouching ? CrouchSpeed : WalkSpeed;
+        var targetVelocity = isMoving ? Vector2.Normalize(movement) * speed : Vector2.Zero;
 
         _velocity = Approach(_velocity, targetVelocity, Acceleration * elapsed);
         _position += _velocity * elapsed;
 
-        var advance = _animation == _idle ? elapsed : _velocity.Length() * elapsed;
+        var advance = IsResting(_animation) ? elapsed : _velocity.Length() * elapsed;
         _progress = (_progress + advance / _animation.Length) % 1f;
+        _previousKeyboard = keyboard;
     }
 
     public void Draw(SpriteBatch spriteBatch)
@@ -96,7 +118,29 @@ public class Hero
 
     private void Draw(SpriteBatch spriteBatch, Color color)
     {
-        _animation.Draw(spriteBatch, _position, FeetOrigin, _direction, _progress, color);
+        var isChangingPose = _crouchDepth is > 0f and < 1f;
+        var animation = isChangingPose ? _crouchDown : _animation;
+        var progress = isChangingPose ? _crouchDepth : _progress;
+
+        animation.Draw(spriteBatch, _position, FeetOrigin, _direction, progress, color);
+    }
+
+    private void UpdateCrouch(float elapsed, KeyboardState keyboard, bool isRunning)
+    {
+        if (keyboard.IsKeyDown(Keys.C) && _previousKeyboard.IsKeyUp(Keys.C))
+            _isCrouching = !_isCrouching;
+
+        // Running always gets the hero back on their feet.
+        if (isRunning)
+            _isCrouching = false;
+
+        var change = elapsed / CrouchDuration;
+        _crouchDepth = MathHelper.Clamp(_crouchDepth + (_isCrouching ? change : -change), 0f, 1f);
+    }
+
+    private bool IsResting(Animation animation)
+    {
+        return animation == _idle || animation == _crouchIdle;
     }
 
     private static Vector2 ReadMovement(KeyboardState keyboard)
@@ -127,8 +171,8 @@ public class Hero
         if (_animation == animation)
             return;
 
-        // Walk and run share the same leg phases, so switching between them keeps the stride.
-        if (_animation == _idle || animation == _idle)
+        // All kinds of walking share the same leg phases, so switching between them keeps the stride.
+        if (IsResting(_animation) || IsResting(animation))
             _progress = 0f;
 
         _animation = animation;
