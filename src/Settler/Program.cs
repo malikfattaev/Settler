@@ -1,2 +1,2 @@
-﻿using var game = new Settler.Game1();
+﻿using var game = new Settler.SettlerGame();
 game.Run();
