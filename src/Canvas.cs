@@ -8,7 +8,7 @@ namespace Settler;
 /// </summary>
 public class Canvas
 {
-    private const int Supersampling = 4;
+    private const int Supersampling = 2;
 
     private readonly GraphicsDevice _graphicsDevice;
     private readonly RenderTarget2D _target;
