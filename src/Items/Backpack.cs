@@ -9,9 +9,12 @@ public class Backpack
     public const int QuickSlotCount = 6;
     public const int StorageSlotCount = 24;
 
-    // Found items go to the storage, the quick slots are for what the player puts there.
-    private static readonly int[] PickupOrder =
-        [.. Enumerable.Range(QuickSlotCount, StorageSlotCount), .. Enumerable.Range(0, QuickSlotCount)];
+    private static readonly int[] QuickSlots = [.. Enumerable.Range(0, QuickSlotCount)];
+    private static readonly int[] StorageSlots = [.. Enumerable.Range(QuickSlotCount, StorageSlotCount)];
+
+    // Found and crafted items go to the storage, the quick slots are for what the player puts there.
+    private static readonly int[] StorageFirst = [.. StorageSlots, .. QuickSlots];
+    private static readonly int[] QuickFirst = [.. QuickSlots, .. StorageSlots];
 
     private readonly ItemStack?[] _slots = new ItemStack?[QuickSlotCount + StorageSlotCount];
 
@@ -59,14 +62,7 @@ public class Backpack
     /// <returns>False if there is no room for it.</returns>
     public bool TryPickUp(Item item)
     {
-        if (!HasRoomFor(item))
-            return false;
-
-        var slot = PickupOrder.Where(slot => GetRoom(_slots[slot], item) > 0).OrderBy(slot => _slots[slot] is null).First();
-
-        _slots[slot] = new ItemStack(item, (_slots[slot]?.Count ?? 0) + 1);
-
-        return true;
+        return TryAdd(new ItemStack(item, 1), StorageFirst);
     }
 
     /// <summary>Takes one item away.</summary>
@@ -81,17 +77,10 @@ public class Backpack
         return true;
     }
 
-    /// <summary>Puts the whole stack into the backpack, or nothing if there is not enough room.</summary>
+    /// <summary>Puts the whole stack into the backpack, starting with the quick slots, or nothing if there is not enough room.</summary>
     public bool TryAdd(ItemStack stack)
     {
-        var room = _slots.Sum(slot => GetRoom(slot, stack.Item));
-
-        if (room < stack.Count)
-            return false;
-
-        Distribute(stack, 0, _slots.Length);
-
-        return true;
+        return TryAdd(stack, QuickFirst);
     }
 
     /// <summary>Turns the ingredients into the result. Changes nothing if they are missing or the result does not fit.</summary>
@@ -105,7 +94,7 @@ public class Backpack
         foreach (var ingredient in recipe.Ingredients)
             Remove(ingredient);
 
-        if (TryAdd(recipe.Result))
+        if (TryAdd(recipe.Result, StorageFirst))
             return true;
 
         before.CopyTo(_slots, 0);
@@ -158,8 +147,8 @@ public class Backpack
 
         var isQuick = slot < QuickSlotCount;
         var rest = isQuick
-            ? Distribute(stack, QuickSlotCount, _slots.Length)
-            : Distribute(stack, 0, QuickSlotCount);
+            ? Distribute(stack, StorageSlots)
+            : Distribute(stack, QuickSlots);
 
         if (rest > 0)
             _slots[slot] = stack with { Count = rest };
@@ -214,15 +203,25 @@ public class Backpack
         }
     }
 
-    /// <summary>Tops up stacks of the same item in the given range of slots, then fills the empty ones.</summary>
+    private bool TryAdd(ItemStack stack, int[] slots)
+    {
+        if (slots.Sum(slot => GetRoom(_slots[slot], stack.Item)) < stack.Count)
+            return false;
+
+        Distribute(stack, slots);
+
+        return true;
+    }
+
+    /// <summary>Tops up stacks of the same item in the given slots, then fills the empty ones, both in the given order.</summary>
     /// <returns>Number of items that did not fit.</returns>
-    private int Distribute(ItemStack stack, int firstSlot, int endSlot)
+    private int Distribute(ItemStack stack, int[] slots)
     {
         var left = stack.Count;
 
         foreach (var isFillingEmpty in new[] { false, true })
         {
-            for (var slot = firstSlot; slot < endSlot && left > 0; slot++)
+            foreach (var slot in slots)
             {
                 if (_slots[slot] is null != isFillingEmpty)
                     continue;
