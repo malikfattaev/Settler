@@ -1,6 +1,7 @@
 namespace Settler.Items;
 
 /// <summary>A kind of thing that can lie in the backpack.</summary>
+/// <param name="Description">A line about the item for its card.</param>
 /// <param name="SpriteIndex">Column of the item in the sprite sheet.</param>
 /// <param name="StackSize">How many of them fit into one slot.</param>
 /// <param name="Use">What the hero does with the item in the hands. Items without it can't be used.</param>
@@ -9,7 +10,7 @@ namespace Settler.Items;
 /// <param name="CanTill">Whether the item turns the ground into farmland.</param>
 /// <param name="Places">What the item turns into on the tiles of the world. Items without it can't be placed.</param>
 /// <param name="Nutrition">Food it gives when eaten. Zero for everything that is not edible.</param>
-public record Item(string Name, int SpriteIndex, int StackSize = 99, Motion Use = null, Material? Breaks = null, Weapon Weapon = null, bool CanTill = false, StructureKind Places = null, int Nutrition = 0)
+public record Item(string Name, string Description, int SpriteIndex, int StackSize = 99, Motion Use = null, Material? Breaks = null, Weapon Weapon = null, bool CanTill = false, StructureKind Places = null, int Nutrition = 0)
 {
     public bool IsFood => Nutrition > 0;
 
