@@ -14,6 +14,7 @@ public class SettlerGame : Game
     private SpriteBatch _spriteBatch;
     private Canvas _canvas;
     private Ground _ground;
+    private Farmland _farmland;
     private TallGrass _tallGrass;
     private Forest _forest;
     private Hero _hero;
@@ -22,7 +23,7 @@ public class SettlerGame : Game
     private TileHighlight _tileHighlight;
     private Particles _particles;
     private Drops _drops;
-    private Woodcutting _woodcutting;
+    private Harvesting _harvesting;
     private Hunger _hunger;
     private Handwork _handwork;
     private Camera _camera;
@@ -53,6 +54,7 @@ public class SettlerGame : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _canvas = new Canvas(GraphicsDevice);
         _ground = new Ground(Content);
+        _farmland = new Farmland(Content);
         _tallGrass = new TallGrass(Content);
         _forest = new Forest(Content);
         _hero = new Hero(Content, Vector2.Zero);
@@ -65,9 +67,9 @@ public class SettlerGame : Game
 
         _particles = new Particles(Content);
         _drops = new Drops(Content, backpack);
-        _woodcutting = new Woodcutting(_forest, _particles, _drops);
+        _harvesting = new Harvesting(_forest, _particles, _drops);
         _hunger = new Hunger(_hero);
-        _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _woodcutting, _particles, _drops);
+        _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _farmland, _harvesting, _particles, _drops);
         _interface = new GameInterface(Content, _spriteBatch, _hero, backpack, _settings);
 
         FitToScreen();
@@ -96,7 +98,7 @@ public class SettlerGame : Game
         _hero.Update(elapsed, _forest);
         _handwork.Update(pointer, _interface.IsUsePressed, _interface.IsUseDown);
         _hunger.Update(elapsed);
-        _woodcutting.Update(elapsed);
+        _harvesting.Update(elapsed);
         _drops.Update(elapsed, _hero);
         _particles.Update(elapsed);
         _forest.Update(elapsed, _hero);
@@ -104,8 +106,8 @@ public class SettlerGame : Game
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
 
-        _tileHighlight.Update(elapsed, _settings.IsTileHighlightOn ? pointer : null, _hero, _forest);
-        _interface.UpdatePrompt(elapsed, _handwork.Gatherable?.Kind.Yield?.Item, _camera.ToScreen(_hero.HeadTop));
+        _tileHighlight.Update(elapsed, _settings.IsTileHighlightOn ? pointer : null, _handwork.CanUseOn);
+        _interface.UpdatePrompt(elapsed, _handwork.Gatherable?.Kind.Yield[0].Item, _camera.ToScreen(_hero.HeadTop));
 
         PhysicalKeyboard.EndFrame();
 
@@ -123,12 +125,13 @@ public class SettlerGame : Game
 
         _spriteBatch.Begin(samplerState: SamplerState.PointWrap, transformMatrix: transform);
         _ground.Draw(_spriteBatch, visibleArea);
+        _farmland.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
 
         _spriteBatch.Begin(SpriteSortMode.FrontToBack, samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _tallGrass.Draw(_spriteBatch, visibleArea);
         _forest.Draw(_spriteBatch, visibleArea);
-        _woodcutting.Draw(_spriteBatch, visibleArea);
+        _harvesting.Draw(_spriteBatch, visibleArea);
         _drops.Draw(_spriteBatch, visibleArea);
         _particles.Draw(_spriteBatch, visibleArea);
         _hero.Draw(_spriteBatch, visibleArea);
@@ -183,7 +186,7 @@ public class SettlerGame : Game
             rasterizerState: RasterizerState.CullNone,
             transformMatrix: Shadows.Projection * transform);
         _forest.DrawShadows(_spriteBatch, visibleArea);
-        _woodcutting.DrawShadows(_spriteBatch);
+        _harvesting.DrawShadows(_spriteBatch);
         _drops.DrawShadows(_spriteBatch);
         _hero.DrawShadow(_spriteBatch);
         _spriteBatch.End();
@@ -194,7 +197,7 @@ public class SettlerGame : Game
             samplerState: SamplerState.PointClamp,
             transformMatrix: transform);
         _forest.Draw(_spriteBatch, visibleArea);
-        _woodcutting.Draw(_spriteBatch, visibleArea);
+        _harvesting.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
     }
 }

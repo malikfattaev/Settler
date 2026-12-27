@@ -50,17 +50,19 @@ public class PropKind
     /// <summary>How high the object rises over its root.</summary>
     public float Height => _origin.Y;
 
-    /// <summary>Damage it takes to chop the object down. Zero if an axe can't do it.</summary>
+    public Material Material { get; init; }
+
+    /// <summary>How many blows it takes to break the object. Zero if it can't be broken.</summary>
     public int Toughness { get; init; }
 
-    /// <summary>What the object gives to whoever chops it down or picks it.</summary>
-    public ItemStack? Yield { get; init; }
+    /// <summary>What the object gives to whoever breaks or picks it.</summary>
+    public ItemStack[] Yield { get; init; } = [];
 
     /// <summary>What stays in place of the object, with the same variants.</summary>
     public PropKind Remains { get; init; }
 
     /// <summary>Whether bare hands are enough to take what the object gives.</summary>
-    public bool IsGatherable => Yield is not null && Toughness == 0;
+    public bool IsGatherable => Yield.Length > 0 && Toughness == 0;
 
     /// <summary>Colours of the bits that fly off when the object is hit.</summary>
     public Color[] Chips { get; init; } = [];

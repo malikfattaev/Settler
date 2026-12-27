@@ -20,47 +20,53 @@ public class PropCatalog
     {
         Trees =
         [
-            CreateTree("Pine", 112, new Vector2(9, 5), new Rectangle(12, 30, 88, 176), 5, 4, BarkChips, PineLeaves),
-            CreateTree("Oak", 136, new Vector2(11, 5), new Rectangle(18, 14, 100, 120), 5, 4, BarkChips, OakLeaves),
-            CreateTree("Birch", 104, new Vector2(7, 4), new Rectangle(16, 12, 72, 134), 4, 3, BirchChips, BirchLeaves)
+            CreateTree("Pine", 112, new Vector2(9, 5), new Rectangle(12, 30, 88, 176), 5, 7, 4, BarkChips, PineLeaves),
+            CreateTree("Oak", 136, new Vector2(11, 5), new Rectangle(18, 14, 100, 120), 5, 7, 4, BarkChips, OakLeaves),
+            CreateTree("Birch", 104, new Vector2(7, 4), new Rectangle(16, 12, 72, 134), 4, 5, 3, BirchChips, BirchLeaves)
         ];
 
         var bush = new PropKind(Load("Bush"), 60, new Vector2(18, 6), maxLean: 8) { IsSolid = false };
         var berryBush = new PropKind(Load("BerryBush"), 60, new Vector2(18, 6), maxLean: 8)
         {
             IsSolid = false,
-            Yield = new ItemStack(ItemCatalog.Berries, 3),
+            Yield = [new ItemStack(ItemCatalog.Berries, 3)],
             Remains = bush
         };
-        var rock = new PropKind(Load("Rock"), 60, new Vector2(18, 7)) { Chips = StoneChips };
+        var rock = new PropKind(Load("Rock"), 60, new Vector2(18, 7))
+        {
+            Material = Material.Stone,
+            Toughness = 4,
+            Yield = [new ItemStack(ItemCatalog.Stone, 8)],
+            Chips = StoneChips
+        };
         var stump = new PropKind(Load("Stump"), 44, new Vector2(11, 6))
         {
             Toughness = 3,
-            Yield = new ItemStack(ItemCatalog.Log, 1),
+            Yield = [new ItemStack(ItemCatalog.Log, 2)],
             Chips = BarkChips
         };
 
         LowProps = [bush, bush, berryBush, rock, rock, stump];
         Litter =
         [
-            new PropKind(Load("Twig"), 24, new Vector2(8, 3)) { IsSolid = false, Yield = new ItemStack(ItemCatalog.Stick, 2) },
-            new PropKind(Load("Pebbles"), 24, new Vector2(7, 3)) { IsSolid = false, Yield = new ItemStack(ItemCatalog.Stone, 2) }
+            new PropKind(Load("Twig"), 24, new Vector2(8, 3)) { IsSolid = false, Yield = [new ItemStack(ItemCatalog.Stick, 2)] },
+            new PropKind(Load("Pebbles"), 24, new Vector2(7, 3)) { IsSolid = false, Yield = [new ItemStack(ItemCatalog.Stone, 2)] }
         ];
 
         Texture2D Load(string name) => content.Load<Texture2D>($"Nature/{name}");
 
-        PropKind CreateTree(string name, int width, Vector2 footprint, Rectangle crown, int toughness, int logs, Color[] chips, Color[] leaves)
+        PropKind CreateTree(string name, int width, Vector2 footprint, Rectangle crown, int toughness, int logs, int sticks, Color[] chips, Color[] leaves)
         {
             return new PropKind(Load(name), width, footprint, crown)
             {
                 Toughness = toughness,
-                Yield = new ItemStack(ItemCatalog.Log, logs),
+                Yield = [new ItemStack(ItemCatalog.Log, logs), new ItemStack(ItemCatalog.Stick, sticks)],
                 Chips = chips,
                 Leaves = leaves,
                 Remains = new PropKind(Load($"{name}Stump"), 44, footprint)
                 {
                     Toughness = 3,
-                    Yield = new ItemStack(ItemCatalog.Log, 1),
+                    Yield = [new ItemStack(ItemCatalog.Log, 2)],
                     Chips = chips
                 }
             };

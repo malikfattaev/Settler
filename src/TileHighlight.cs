@@ -4,12 +4,9 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>Frame around the tile under the pointer: yellow if something can be placed there, red if not.</summary>
+/// <summary>Frame around the tile under the pointer: yellow if the item in the hands can be used there, red if not.</summary>
 public class TileHighlight
 {
-    // How far from the hero's feet a tile can be to place something on it.
-    private const float Reach = 88f;
-
     private const float FillOpacity = 0.36f;
     private const float FrameOpacity = 0.95f;
 
@@ -34,20 +31,22 @@ public class TileHighlight
     }
 
     /// <param name="pointer">Point of the world under the pointer, or nothing if the frame should be hidden.</param>
-    public void Update(float elapsed, Vector2? pointer, Hero hero, Forest forest)
+    /// <param name="isFree">Tells whether the item can be used on a tile.</param>
+    public void Update(float elapsed, Vector2? pointer, Func<Point, bool> isFree)
     {
         _opacity = Approach(_opacity, pointer is null ? 0f : 1f, FadeSpeed * elapsed);
 
         if (pointer is not { } position)
             return;
 
-        var area = TileGrid.GetArea(TileGrid.GetTile(position));
-        var isFree = CanPlaceOn(area, hero, forest);
+        var tile = TileGrid.GetTile(position);
+        var corner = TileGrid.GetArea(tile).Location.ToVector2();
+        var targetBlockedShare = isFree(tile) ? 0f : 1f;
         var isAppearing = _opacity < 0.1f;
 
         // A hidden frame appears right in its place instead of flying in from the last one.
-        _corner = isAppearing ? area.Location.ToVector2() : Vector2.Lerp(area.Location.ToVector2(), _corner, MathF.Exp(-FollowSpeed * elapsed));
-        _blockedShare = isAppearing ? (isFree ? 0f : 1f) : Approach(_blockedShare, isFree ? 0f : 1f, ColorSpeed * elapsed);
+        _corner = isAppearing ? corner : Vector2.Lerp(corner, _corner, MathF.Exp(-FollowSpeed * elapsed));
+        _blockedShare = isAppearing ? targetBlockedShare : Approach(_blockedShare, targetBlockedShare, ColorSpeed * elapsed);
     }
 
     public void Draw(SpriteBatch spriteBatch)
@@ -67,13 +66,6 @@ public class TileHighlight
         {
             spriteBatch.Draw(_pixel, _corner + part.Location.ToVector2(), null, partColor, 0f, Vector2.Zero, part.Size.ToVector2(), SpriteEffects.None, 0f);
         }
-    }
-
-    private static bool CanPlaceOn(Rectangle area, Hero hero, Forest forest)
-    {
-        var isNear = Vector2.Distance(area.Center.ToVector2(), hero.Feet) <= Reach;
-
-        return isNear && !hero.StandsOn(area) && !forest.Occupies(area);
     }
 
     private static float Approach(float current, float target, float maxChange)

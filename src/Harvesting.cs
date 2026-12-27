@@ -6,14 +6,17 @@ using Settler.Items;
 
 namespace Settler;
 
-/// <summary>What blows do to trees and other solid objects.</summary>
-public class Woodcutting(Forest forest, Particles particles, Drops drops)
+/// <summary>Breaks trees, rocks and stumps with tools and gives what they are made of.</summary>
+public class Harvesting(Forest forest, Particles particles, Drops drops)
 {
     // How high tools hit.
     private const float BlowHeight = 18f;
 
     private const int ChipCount = 14;
     private const int LeafCount = 8;
+
+    // Bits of an object that falls to pieces.
+    private const int PieceCount = 36;
 
     // Speed the chips get towards the one who hits.
     private const float ChipDrift = 35f;
@@ -24,16 +27,16 @@ public class Woodcutting(Forest forest, Particles particles, Drops drops)
     private const float FallenHalfLength = 70f;
     private const float FallenHalfWidth = 40f;
     private const float LogDistance = 36f;
-    private const float LogSpread = 22f;
+    private const float LogSpread = 28f;
 
-    // Damage of objects that were hit but still stand.
+    // Blows taken by objects that still stand.
     private readonly Dictionary<Point, int> _damage = [];
 
     private readonly List<FallingTree> _fallingTrees = [];
 
-    /// <param name="chopPower">Damage the tool does to wood.</param>
+    /// <param name="tool">What the object is hit with. Only the right tool damages it.</param>
     /// <param name="from">Where the one who hits stands.</param>
-    public void Hit(Prop prop, int chopPower, Vector2 from)
+    public void Hit(Prop prop, Item tool, Vector2 from)
     {
         var kind = prop.Kind;
         var side = prop.Root.X < from.X ? -1 : 1;
@@ -41,10 +44,10 @@ public class Woodcutting(Forest forest, Particles particles, Drops drops)
         forest.Shake(prop, side);
         ScatterBits(prop, from);
 
-        if (kind.Toughness == 0 || chopPower == 0)
+        if (kind.Toughness == 0 || tool.Breaks != kind.Material)
             return;
 
-        var damage = _damage.GetValueOrDefault(prop.Cell) + chopPower;
+        var damage = _damage.GetValueOrDefault(prop.Cell) + 1;
 
         if (damage < kind.Toughness)
         {
@@ -57,8 +60,8 @@ public class Woodcutting(Forest forest, Particles particles, Drops drops)
 
         if (kind.HasCrown)
             _fallingTrees.Add(new FallingTree(prop, side));
-        else if (kind.Yield is { } yield)
-            drops.Scatter(yield, prop.Root);
+        else
+            Crumble(prop);
     }
 
     public void Update(float elapsed)
@@ -97,6 +100,17 @@ public class Woodcutting(Forest forest, Particles particles, Drops drops)
         particles.Scatter(ParticleStyle.Leaf, prop.Kind.Leaves, LeafCount, prop.Front, prop.Kind.Height * 0.55f, new Vector2(28f, 20f));
     }
 
+    /// <summary>Turns the object into a cloud of bits and what it gives.</summary>
+    private void Crumble(Prop prop)
+    {
+        var radius = prop.Kind.Footprint.X;
+
+        particles.Scatter(ParticleStyle.Chip, prop.Kind.Chips, PieceCount, prop.Front, prop.Kind.Height * 0.3f, new Vector2(radius, prop.Kind.Height * 0.2f));
+
+        foreach (var stack in prop.Kind.Yield)
+            drops.Scatter(stack, prop.Root, radius * 0.5f);
+    }
+
     private void Land(FallingTree fallingTree)
     {
         var tree = fallingTree.Tree;
@@ -104,7 +118,7 @@ public class Woodcutting(Forest forest, Particles particles, Drops drops)
 
         particles.Scatter(ParticleStyle.Leaf, tree.Kind.Leaves, FallLeafCount, middle, FallenHalfWidth * 0.5f, new Vector2(FallenHalfLength, FallenHalfWidth));
 
-        if (tree.Kind.Yield is { } logs)
-            drops.Scatter(logs, tree.Front + new Vector2(LogDistance * fallingTree.Side, 0f), LogSpread);
+        foreach (var stack in tree.Kind.Yield)
+            drops.Scatter(stack, tree.Front + new Vector2(LogDistance * fallingTree.Side, 0f), LogSpread);
     }
 }

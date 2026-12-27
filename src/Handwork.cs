@@ -4,18 +4,34 @@ using Settler.Items;
 namespace Settler;
 
 /// <summary>What the hero does with the hands: swings tools, eats and gathers.</summary>
-public class Handwork(Hero hero, Backpack backpack, Hunger hunger, Forest forest, TallGrass tallGrass, Woodcutting woodcutting, Particles particles, Drops drops)
+public class Handwork(
+    Hero hero,
+    Backpack backpack,
+    Hunger hunger,
+    Forest forest,
+    TallGrass tallGrass,
+    Farmland farmland,
+    Harvesting harvesting,
+    Particles particles,
+    Drops drops)
 {
     // How far from the feet things can be hit and picked.
     private const float SwingReach = 28f;
     private const float GatherReach = 20f;
 
+    // How far from the feet the middle of a tile can be to till it or to place something on it.
+    private const float TillReach = 48f;
+    private const float PlaceReach = 88f;
+
     // How far in front of the feet grass is pulled.
     private const float GrassDistance = 9f;
 
     private const int GrassBladeCount = 12;
+    private const int SoilClodCount = 16;
 
     private static readonly Color[] GrassBlades = [new(92, 160, 118), new(126, 190, 140), new(206, 234, 170)];
+
+    private static readonly Color[] SoilClods = [new(205, 164, 125), new(177, 134, 100), new(151, 112, 85)];
 
     // A click in the middle of a swing asks for the next one.
     private bool _isSwingAsked;
@@ -44,6 +60,20 @@ public class Handwork(Hero hero, Backpack backpack, Hunger hunger, Forest forest
             Swing(item, pointer);
     }
 
+    /// <summary>Whether the item in the hands can be used on the given tile. Everything but the hoe is taken for something to place.</summary>
+    public bool CanUseOn(Point tile)
+    {
+        var area = TileGrid.GetArea(tile);
+        var distance = Vector2.Distance(area.Center.ToVector2(), hero.Feet);
+
+        if (forest.Occupies(area))
+            return false;
+
+        return backpack.Selected?.Item is { CanTill: true }
+            ? distance <= TillReach && !farmland.IsTilled(tile)
+            : distance <= PlaceReach && !hero.StandsOn(area);
+    }
+
     private void Swing(Item item, Vector2? pointer)
     {
         _isSwingAsked = false;
@@ -51,14 +81,42 @@ public class Handwork(Hero hero, Backpack backpack, Hunger hunger, Forest forest
         if (item is not { IsTool: true } || pointer is not { } aim)
             return;
 
+        hunger.Work();
+
+        if (item.CanTill)
+            Till(item, TileGrid.GetTile(aim));
+        else
+            Strike(item, aim);
+    }
+
+    private void Till(Item hoe, Point tile)
+    {
+        var area = TileGrid.GetArea(tile);
+        var middle = area.Center.ToVector2();
+        var isPossible = CanUseOn(tile);
+
+        hero.Perform(hoe.Use, Directions.Along(middle - hero.Feet), () =>
+        {
+            if (!isPossible)
+                return;
+
+            farmland.Till(tile);
+            particles.Scatter(ParticleStyle.Chip, SoilClods, SoilClodCount, middle, 1f, new Vector2(TileGrid.TileSize / 2f, 1f));
+
+            if (tallGrass.Clear(area))
+                drops.Scatter(new ItemStack(ItemCatalog.Fibre, 1), middle);
+        });
+    }
+
+    private void Strike(Item tool, Vector2 aim)
+    {
         var target = forest.FindSolid(hero, aim, SwingReach);
         var way = target is { } prop ? prop.Root - hero.Feet : aim - hero.Center;
 
-        hunger.Work();
-        hero.Perform(item.Use, Directions.Along(way), () =>
+        hero.Perform(tool.Use, Directions.Along(way), () =>
         {
             if (target is { } hit)
-                woodcutting.Hit(hit, item.ChopPower, hero.Feet);
+                harvesting.Hit(hit, tool, hero.Feet);
         });
     }
 
@@ -82,7 +140,9 @@ public class Handwork(Hero hero, Backpack backpack, Hunger hunger, Forest forest
             hero.Perform(Motion.Gather, Directions.Along(prop.Root - hero.Feet), () =>
             {
                 forest.Replace(prop);
-                drops.Scatter(prop.Kind.Yield.Value, prop.Front);
+
+                foreach (var stack in prop.Kind.Yield)
+                    drops.Scatter(stack, prop.Front);
             });
 
             return;
