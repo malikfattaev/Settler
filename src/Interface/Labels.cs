@@ -1,3 +1,5 @@
+using Settler.Items;
+
 namespace Settler.Interface;
 
 /// <summary>Texts of the interface, kept together to be translated later.</summary>
@@ -19,4 +21,39 @@ public static class Labels
 
     public const string Health = "Health";
     public const string Food = "Food";
+
+    public const string Damage = "Damage";
+    public const string Speed = "Speed";
+    public const string Push = "Push";
+    public const string Tilling = "Tills the soil";
+    public const string Size = "Size";
+    public const string GivesLight = "Gives light";
+    public const string Makes = "Makes";
+
+    /// <summary>What a tool does to things made of the material.</summary>
+    public static string GetWork(Material material)
+    {
+        return material switch
+        {
+            Material.Wood => "Cuts wood",
+            Material.Stone => "Breaks stone",
+            Material.Plant => "Clears bushes",
+            _ => null
+        };
+    }
+
+    /// <param name="isMaterial">Whether something is made of the item.</param>
+    /// <returns>Nothing if there is no use for the item yet.</returns>
+    public static string GetKind(Item item, bool isMaterial)
+    {
+        return item switch
+        {
+            { Weapon: not null, Breaks: not null } => "Weapon and tool",
+            { Weapon: not null } => "Weapon",
+            { IsTool: true } => "Tool",
+            { IsFood: true } => "Food",
+            { IsPlaceable: true } => "For the camp",
+            _ => isMaterial ? "Material" : null
+        };
+    }
 }

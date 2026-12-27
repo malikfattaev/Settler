@@ -9,6 +9,9 @@ namespace Settler;
 /// <param name="HasLayers">Whether there are sheets of the body without legs, for doing it on the move.</param>
 public record Motion(string Sheet, float FrameDuration, int EffectFrame, int ReadyFrame, bool CanWalkAway = false, bool HasLayers = false)
 {
+    /// <summary>How many times per second it can be repeated.</summary>
+    public float Rate => 1f / (ReadyFrame * FrameDuration);
+
     public static readonly Motion Chop = new("Chop", 1f / 32f, 10, 16, HasLayers: true);
     public static readonly Motion Smash = new("Smash", 1f / 30f, 7, 12, HasLayers: true);
     public static readonly Motion Mine = new("Mine", 1f / 32f, 10, 16);

@@ -117,6 +117,14 @@ public class CraftingPanel
         return null;
     }
 
+    /// <summary>What the recipe under the pointer makes. Its ingredients have hints of their own.</summary>
+    public Item GetItemAt(Point pointer)
+    {
+        return GetHintAt(pointer) is null
+            ? GetRows().FirstOrDefault(row => row.Area.Contains(pointer)).Recipe?.Result.Item
+            : null;
+    }
+
     private void Click(Point pointer)
     {
         foreach (var (filter, _, area) in GetTabs())

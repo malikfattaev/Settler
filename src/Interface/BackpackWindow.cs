@@ -21,6 +21,7 @@ public class BackpackWindow
     private readonly CraftingPanel _craftingPanel;
     private readonly BackpackPanel _backpackPanel;
     private readonly TogglePanel _togglePanel;
+    private readonly ItemCard _card = new();
 
     // From 0 when closed to 1 when fully open.
     private float _openness;
@@ -62,6 +63,7 @@ public class BackpackWindow
         var change = elapsed / OpeningDuration;
         _openness = Math.Clamp(_openness + (IsOpen ? change : -change), 0f, 1f);
         _togglePanel.UpdateKeys();
+        _card.Update(elapsed, IsOpen && _backpack.Held is null ? GetItemAt(pointer.Position) : null);
 
         if (!IsOpen)
             return;
@@ -88,16 +90,23 @@ public class BackpackWindow
         painter.Opacity = 1f;
     }
 
-    /// <summary>Draws what follows the pointer: the held stack or a hint about what is under it.</summary>
+    /// <summary>Draws what follows the pointer: the held stack, or a card or a hint about what is under it.</summary>
     public void DrawAtPointer(Painter painter, Point pointer)
     {
+        _card.Draw(painter, pointer, _screen);
+
         if (!IsOpen)
             return;
 
         if (_backpack.Held is { } held)
             painter.DrawStack(held, pointer - new Point(SlotGrid.SlotSize / 2));
-        else if ((_backpackPanel.GetItemAt(pointer)?.Name ?? _craftingPanel.GetHintAt(pointer) ?? _togglePanel.GetHintAt(pointer)) is { } hint)
+        else if ((_craftingPanel.GetHintAt(pointer) ?? _togglePanel.GetHintAt(pointer)) is { } hint)
             DrawHint(painter, hint, pointer);
+    }
+
+    private Item GetItemAt(Point pointer)
+    {
+        return _backpackPanel.GetItemAt(pointer) ?? _craftingPanel.GetItemAt(pointer);
     }
 
     private void DrawHint(Painter painter, string hint, Point pointer)

@@ -12,5 +12,6 @@ public static class Palette
     public static readonly Color BadLight = new(255, 158, 146);
     public static readonly Color Health = new(250, 132, 120);
     public static readonly Color Food = new(252, 196, 104);
+    public static readonly Color Push = new(132, 198, 194);
     public static readonly Color Meadow = new(184, 220, 157);
 }
