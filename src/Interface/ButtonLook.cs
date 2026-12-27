@@ -5,7 +5,5 @@ public enum ButtonLook
 {
     Normal,
     Hovered,
-    Active,
-    ActiveHovered,
-    Disabled
+    Active
 }

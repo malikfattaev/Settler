@@ -11,28 +11,27 @@ public class CraftingPanel
 {
     public const int Width = 236;
 
-    private const int Padding = 12;
-    private const int TitleTop = 9;
-    private const int TabsTop = 23;
+    private const int Padding = 14;
+    private const int TitleTop = 10;
+    private const int TabsTop = 26;
     private const int TabHeight = 17;
     private const int TabGap = 3;
-    private const int ListTop = 46;
-    private const int RowHeight = 34;
-    private const int VisibleRows = 6;
-    private const int ScrollbarWidth = 6;
-    private const int CraftButtonSize = 24;
-    private const int IngredientWidth = 45;
+    private const int ListTop = 48;
+    private const int RowHeight = 24;
+    private const int VisibleRows = 8;
+    private const int NameLeft = 32;
+    private const int ScrollbarWidth = 5;
 
-    private const float MissingOpacity = 0.55f;
+    private const float MissingOpacity = 0.45f;
 
     // In seconds.
     private const float NoticeDuration = 2f;
 
     private static readonly (Filter Filter, string Name)[] Tabs =
     [
-        (Filter.All, "Все"),
-        (Filter.Available, "Хватает"),
-        (Filter.Missing, "Не хватает")
+        (Filter.All, Labels.AllRecipes),
+        (Filter.Available, Labels.AvailableRecipes),
+        (Filter.Missing, Labels.MissingRecipes)
     ];
 
     private readonly Rectangle _area;
@@ -50,8 +49,8 @@ public class CraftingPanel
     {
         _area = area;
         _backpack = backpack;
-        _list = new Rectangle(area.X + Padding, area.Y + ListTop, area.Width - Padding * 2 - ScrollbarWidth - 3, RowHeight * VisibleRows);
-        _scrollbar = new Rectangle(area.Right - Padding - ScrollbarWidth, _list.Y, ScrollbarWidth, _list.Height - 2);
+        _list = new Rectangle(area.X + Padding, area.Y + ListTop, area.Width - Padding * 2, RowHeight * VisibleRows);
+        _scrollbar = new Rectangle(_list.Right + 2, _list.Y, ScrollbarWidth, _list.Height);
         UpdateRecipes();
     }
 
@@ -80,7 +79,7 @@ public class CraftingPanel
         painter.DrawPanel(_area);
 
         var hasNotice = _noticeTimeLeft > 0f;
-        painter.DrawCentredText(hasNotice ? "Нет места в рюкзаке" : "Крафт", new Point(_area.Center.X, _area.Top + TitleTop), hasNotice ? Palette.Bad : Palette.Ink);
+        painter.DrawCentredText(hasNotice ? Labels.NoRoom : Labels.Crafting, new Point(_area.Center.X, _area.Top + TitleTop), hasNotice ? Palette.Bad : Palette.Ink);
 
         foreach (var (filter, name, area) in GetTabs())
         {
@@ -95,9 +94,24 @@ public class CraftingPanel
             DrawRow(painter, recipe, area, area.Contains(pointer));
 
         if (_recipes.Length == 0)
-            painter.DrawCentredText("Здесь пока пусто", new Point(_list.Center.X, _list.Center.Y - painter.LineHeight), Palette.Muted);
+            painter.DrawCentredText(Labels.NoRecipes, new Point(_list.Center.X, _list.Center.Y - painter.LineHeight), Palette.Muted);
 
         DrawScrollbar(painter);
+    }
+
+    /// <summary>For an ingredient under the pointer tells how many there are and how many it takes.</summary>
+    public string GetHintAt(Point pointer)
+    {
+        foreach (var (recipe, area) in GetRows())
+        {
+            foreach (var (ingredient, position) in GetIngredients(recipe, area))
+            {
+                if (new Rectangle(position.X, area.Y, SlotGrid.SlotSize, area.Height).Contains(pointer))
+                    return $"{ingredient.Item.Name} {_backpack.Count(ingredient.Item)}/{ingredient.Count}";
+            }
+        }
+
+        return null;
     }
 
     private void Click(Point pointer)
@@ -162,36 +176,35 @@ public class CraftingPanel
     {
         return _recipes.Skip(_firstRow).Take(VisibleRows).Select((recipe, index) => (
             recipe,
-            new Rectangle(_list.X, _list.Y + index * RowHeight, _list.Width, RowHeight - 2)));
+            new Rectangle(_list.X, _list.Y + index * RowHeight, _list.Width, RowHeight)));
+    }
+
+    /// <summary>Cells of the ingredients, lined up along the right edge of the row.</summary>
+    private static IEnumerable<(ItemStack Ingredient, Point Position)> GetIngredients(Recipe recipe, Rectangle row)
+    {
+        var left = row.Right - recipe.Ingredients.Length * SlotGrid.SlotSize;
+
+        return recipe.Ingredients.Select((ingredient, index) => (
+            ingredient,
+            new Point(left + index * SlotGrid.SlotSize, row.Center.Y - SlotGrid.SlotSize / 2)));
     }
 
     private void DrawRow(Painter painter, Recipe recipe, Rectangle area, bool isHovered)
     {
         var isAvailable = recipe.HasIngredients(_backpack);
-        var opacity = isAvailable ? 1f : MissingOpacity;
-        var slot = area.Location + new Point(3, (area.Height - SlotGrid.SlotSize) / 2);
-        var left = slot.X + SlotGrid.SlotSize + 5;
-        var button = new Rectangle(area.Right - CraftButtonSize - 3, area.Y + (area.Height - CraftButtonSize) / 2, CraftButtonSize, CraftButtonSize);
 
-        painter.DrawFill(area, isHovered ? Palette.RowHovered : Palette.Row);
-        painter.DrawSlot(slot, isHovered && isAvailable);
-        painter.DrawStack(recipe.Result, slot, opacity);
-        painter.DrawText(recipe.Result.Item.Name, new Point(left, area.Y), isAvailable ? Palette.Ink : Palette.Muted);
+        if (isHovered && isAvailable)
+            painter.DrawFill(area, Palette.RowHovered);
 
-        for (var i = 0; i < recipe.Ingredients.Length; i++)
-            DrawIngredient(painter, recipe.Ingredients[i], new Point(left - 2 + i * IngredientWidth, area.Y + 11), opacity);
+        painter.DrawStack(recipe.Result, new Point(area.X, area.Center.Y - SlotGrid.SlotSize / 2), Palette.Light, isAvailable ? 1f : MissingOpacity);
+        painter.DrawText(recipe.Result.Item.Name, new Point(area.X + NameLeft, area.Center.Y - painter.LineHeight / 2), isAvailable ? Palette.Ink : Palette.Muted);
 
-        painter.DrawButton(button, !isAvailable ? ButtonLook.Disabled : isHovered ? ButtonLook.ActiveHovered : ButtonLook.Active);
-        painter.DrawIcon(Icon.Hammer, button.Location + new Point((CraftButtonSize - Painter.IconSize) / 2), opacity);
-    }
+        foreach (var (ingredient, position) in GetIngredients(recipe, area))
+        {
+            var isEnough = _backpack.Count(ingredient.Item) >= ingredient.Count;
 
-    private void DrawIngredient(Painter painter, ItemStack ingredient, Point position, float opacity)
-    {
-        var count = _backpack.Count(ingredient.Item);
-        var color = count >= ingredient.Count ? Palette.Good : Palette.Bad;
-
-        painter.DrawItem(ingredient.Item, position, opacity);
-        painter.DrawText($"{count}/{ingredient.Count}", position + new Point(Painter.IconSize + 1, 6), color);
+            painter.DrawStack(ingredient, position, isEnough ? Palette.Light : Palette.BadLight, isEnough ? 1f : MissingOpacity);
+        }
     }
 
     private void DrawScrollbar(Painter painter)
@@ -205,7 +218,7 @@ public class CraftingPanel
             Height = _scrollbar.Height * VisibleRows / _recipes.Length
         };
 
-        painter.DrawFill(_scrollbar, Palette.Row);
+        painter.DrawFill(_scrollbar, Palette.RowHovered);
         painter.DrawFill(thumb, _isScrolling ? Palette.Ink : Palette.Muted);
     }
 }

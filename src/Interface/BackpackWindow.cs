@@ -7,7 +7,7 @@ namespace Settler.Interface;
 /// <summary>Crafting on the left and the backpack on the right.</summary>
 public class BackpackWindow
 {
-    private const int Height = 262;
+    private const int Height = 254;
     private const int Gap = 6;
 
     // Seconds it takes to appear, and how far it slides on the way.
@@ -24,11 +24,10 @@ public class BackpackWindow
     // From 0 when closed to 1 when fully open.
     private float _openness;
 
-    /// <param name="bottom">Lower edge of the space the window can take.</param>
-    public BackpackWindow(Point screenSize, int bottom, Hero hero, Backpack backpack)
+    public BackpackWindow(Point screenSize, Hero hero, Backpack backpack)
     {
         const int width = CraftingPanel.Width + Gap + BackpackPanel.Width;
-        var corner = new Point((screenSize.X - width) / 2, (bottom - Height) / 2);
+        var corner = new Point((screenSize.X - width) / 2, (screenSize.Y - Height) / 2);
 
         _screen = new Rectangle(Point.Zero, screenSize);
         _backpack = backpack;
@@ -81,7 +80,7 @@ public class BackpackWindow
         painter.Opacity = 1f;
     }
 
-    /// <summary>Draws what follows the pointer: the held stack or the name of the item under it.</summary>
+    /// <summary>Draws what follows the pointer: the held stack or a hint about the item under it.</summary>
     public void DrawAtPointer(Painter painter, Point pointer)
     {
         if (!IsOpen)
@@ -89,8 +88,8 @@ public class BackpackWindow
 
         if (_backpack.Held is { } held)
             painter.DrawStack(held, pointer - new Point(SlotGrid.SlotSize / 2));
-        else if (_backpackPanel.GetItemAt(pointer) is { } item)
-            DrawName(painter, item.Name, pointer);
+        else if ((_backpackPanel.GetItemAt(pointer)?.Name ?? _craftingPanel.GetHintAt(pointer)) is { } hint)
+            DrawHint(painter, hint, pointer);
     }
 
     private static float Ease(float progress)
@@ -98,13 +97,13 @@ public class BackpackWindow
         return MathHelper.SmoothStep(0f, 1f, progress);
     }
 
-    private void DrawName(Painter painter, string name, Point pointer)
+    private void DrawHint(Painter painter, string hint, Point pointer)
     {
-        var size = new Point(painter.Measure(name) + 14, painter.LineHeight + 9);
+        var size = new Point(painter.Measure(hint) + 14, painter.LineHeight + 9);
         var corner = pointer + new Point(8, -size.Y);
 
         corner.X = Math.Min(corner.X, _screen.Right - size.X);
         painter.DrawPlaque(new Rectangle(corner, size));
-        painter.DrawText(name, corner + new Point(7, 4), Palette.Ink);
+        painter.DrawText(hint, corner + new Point(7, 4), Palette.Ink);
     }
 }

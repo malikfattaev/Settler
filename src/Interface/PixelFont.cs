@@ -9,7 +9,7 @@ namespace Settler.Interface;
 public class PixelFont
 {
     // Letters in the order of the texture.
-    private const string Letters = " !()+,-./0123456789:?EЁАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяё";
+    private const string Letters = " !'()+,-./0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzЁАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяё";
 
     private const int LetterSpacing = 1;
     private const int SpaceWidth = 3;

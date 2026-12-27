@@ -6,6 +6,5 @@ public enum Icon
     Heart,
     Food,
     Backpack,
-    Book,
-    Hammer
+    Book
 }

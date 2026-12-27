@@ -25,7 +25,7 @@ public class GameInterface
         _spriteBatch = spriteBatch;
         _painter = new Painter(content, spriteBatch);
         _hud = new Hud(screenSize, hero, backpack);
-        _backpackWindow = new BackpackWindow(screenSize, _hud.Top, hero, backpack);
+        _backpackWindow = new BackpackWindow(screenSize, hero, backpack);
     }
 
     public bool IsBackpackOpen => _backpackWindow.IsOpen;

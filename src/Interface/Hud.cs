@@ -4,20 +4,24 @@ using Settler.Items;
 
 namespace Settler.Interface;
 
-/// <summary>The bottom of the screen: health and food, quick slots, and buttons.</summary>
+/// <summary>The bottom of the screen: health and food, quick slots and buttons.</summary>
 public class Hud
 {
-    private const int Margin = 8;
+    private const int Margin = 4;
     private const int PanelPadding = 7;
-    private const int PlaqueGap = 2;
-    private const int ButtonSize = 34;
+    private const int ButtonSize = 32;
     private const int ButtonGap = 4;
+
+    // Height of the shaded lower edge. Pictures are centred on the face above it.
+    private const int ButtonThickness = 2;
+
+    private const int VitalHeight = 16;
+    private const int VitalBarWidth = 84;
+    private const int VitalBarGap = 3;
 
     // The name of a newly selected item stays for a while and fades. In seconds.
     private const float NameDuration = 1.6f;
     private const float NameFadeDuration = 0.4f;
-
-    private static readonly Point PlaqueSize = new(112, 19);
 
     private readonly Hero _hero;
     private readonly Backpack _backpack;
@@ -43,9 +47,6 @@ public class Hud
         _backpackButton = _bookButton with { X = _bookButton.X - ButtonGap - ButtonSize };
         _namedItem = backpack.Selected?.Item;
     }
-
-    /// <summary>Top of the space taken by the panel.</summary>
-    public int Top => _quickPanel.Top;
 
     public bool IsBackpackButtonPressed(Pointer pointer)
     {
@@ -87,7 +88,6 @@ public class Hud
 
         DrawButton(painter, pointer, _backpackButton, Icon.Backpack, isBackpackOpen);
         DrawButton(painter, pointer, _bookButton, Icon.Book, false);
-        painter.DrawOutlinedText("E", new Point(_backpackButton.Right - 8, _backpackButton.Bottom - painter.LineHeight));
 
         // The open backpack shows the quick slots itself.
         if (isBackpackOpen)
@@ -100,24 +100,19 @@ public class Hud
 
     private static void DrawButton(Painter painter, Pointer pointer, Rectangle area, Icon icon, bool isActive)
     {
-        var isHovered = area.Contains(pointer.Position);
-        var look = isActive
-            ? isHovered ? ButtonLook.ActiveHovered : ButtonLook.Active
-            : isHovered ? ButtonLook.Hovered : ButtonLook.Normal;
+        var look = isActive ? ButtonLook.Active : area.Contains(pointer.Position) ? ButtonLook.Hovered : ButtonLook.Normal;
 
         painter.DrawButton(area, look);
-        painter.DrawIcon(icon, area.Location + new Point((ButtonSize - Painter.IconSize) / 2));
+        painter.DrawIcon(icon, area.Location + new Point((ButtonSize - Painter.IconSize) / 2) - new Point(0, ButtonThickness / 2));
     }
 
     /// <param name="row">Counted from the bottom of the screen.</param>
     private void DrawVital(Painter painter, int row, Icon icon, Vital vital, Color color)
     {
-        var area = new Rectangle(new Point(Margin, _quickPanel.Bottom - PlaqueSize.Y - row * (PlaqueSize.Y + PlaqueGap)), PlaqueSize);
+        var top = _quickPanel.Bottom - (row + 1) * VitalHeight;
 
-        painter.DrawPlaque(area);
-        painter.DrawIcon(icon, area.Location + new Point(2, -1));
-        painter.DrawBar(area.Location + new Point(24, 5), 60, vital.Share, color);
-        painter.DrawText(vital.Value.ToString(), area.Location + new Point(88, 4), Palette.Ink);
+        painter.DrawIcon(icon, new Point(Margin, top + (VitalHeight - Painter.IconSize) / 2));
+        painter.DrawBar(new Point(Margin + Painter.IconSize + VitalBarGap, top + (VitalHeight - Painter.BarHeight) / 2), VitalBarWidth, vital.Share, color);
     }
 
     private void DrawItemName(Painter painter)
@@ -127,6 +122,6 @@ public class Hud
 
         var position = new Point(_quickPanel.Center.X - painter.Measure(_namedItem.Name) / 2, _quickPanel.Top - painter.LineHeight - 4);
 
-        painter.DrawOutlinedText(_namedItem.Name, position, MathF.Min(1f, _nameTimeLeft / NameFadeDuration));
+        painter.DrawOutlinedText(_namedItem.Name, position, Palette.Light, MathF.Min(1f, _nameTimeLeft / NameFadeDuration));
     }
 }

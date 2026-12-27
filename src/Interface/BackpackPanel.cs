@@ -9,14 +9,13 @@ public class BackpackPanel
     public const int Width = SlotGrid.Width + Padding * 2;
 
     private const int Padding = 14;
-    private const int TitleTop = 9;
-    private const int HeroTop = 24;
-    private const int StorageTop = 98;
-    private const int QuickLabelTop = 212;
-    private const int QuickTop = 225;
+    private const int TitleTop = 10;
+    private const int HeroTop = 26;
+    private const int StorageTop = 96;
+    private const int QuickTop = 214;
 
-    private static readonly Point HeroFrameSize = new(50, 66);
-    private static readonly Point HeroFeet = new(25, 58);
+    private static readonly Point HeroFrameSize = new(50, 62);
+    private static readonly Point HeroFeet = new(25, 55);
 
     private readonly Rectangle _area;
     private readonly Hero _hero;
@@ -49,12 +48,11 @@ public class BackpackPanel
     public void Draw(Painter painter, Point pointer)
     {
         painter.DrawPanel(_area);
-        painter.DrawCentredText("Рюкзак", new Point(_area.Center.X, _area.Top + TitleTop), Palette.Ink);
+        painter.DrawCentredText(Labels.Backpack, new Point(_area.Center.X, _area.Top + TitleTop), Palette.Ink);
 
         DrawHero(painter);
 
         _storage.Draw(painter, _backpack, pointer);
-        painter.DrawText("Быстрые слоты", _area.Location + new Point(Padding, QuickLabelTop), Palette.Muted);
         _quickSlots.Draw(painter, _backpack, pointer);
     }
 
@@ -87,11 +85,8 @@ public class BackpackPanel
         var left = frame.Right + 8;
         var width = _area.Right - Padding - left;
 
-        DrawVital(painter, new Point(left, frame.Top + 1), width, "Здоровье", _hero.Health, Palette.Health);
-        DrawVital(painter, new Point(left, frame.Top + 26), width, "Сытость", _hero.Food, Palette.Food);
-
-        painter.DrawText("В руках:", new Point(left, frame.Top + 52), Palette.Muted);
-        painter.DrawText(_backpack.Selected?.Item.Name ?? "пусто", new Point(left + painter.Measure("В руках: "), frame.Top + 52), Palette.Ink);
+        DrawVital(painter, new Point(left, frame.Top + 6), width, Labels.Health, _hero.Health, Palette.Health);
+        DrawVital(painter, new Point(left, frame.Top + 34), width, Labels.Food, _hero.Food, Palette.Food);
     }
 
     private static void DrawVital(Painter painter, Point position, int width, string name, Vital vital, Color color)

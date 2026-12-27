@@ -9,8 +9,7 @@ namespace Settler.Interface;
 public class Painter
 {
     public const int IconSize = 20;
-
-    private const int BarHeight = 10;
+    public const int BarHeight = 10;
 
     private readonly PixelFont _font;
     private readonly NineSlice _panel;
@@ -112,7 +111,12 @@ public class Painter
     }
 
     /// <summary>Draws the stack over a slot, with its count in the corner.</summary>
-    public void DrawStack(ItemStack stack, Point slotPosition, float opacity = 1f)
+    public void DrawStack(ItemStack stack, Point slotPosition)
+    {
+        DrawStack(stack, slotPosition, Palette.Light);
+    }
+
+    public void DrawStack(ItemStack stack, Point slotPosition, Color countColor, float opacity = 1f)
     {
         var margin = (_slot.Height - IconSize) / 2;
 
@@ -124,7 +128,7 @@ public class Painter
         var count = stack.Count.ToString();
         var corner = slotPosition + new Point(_slot.Height - 1 - Measure(count), _slot.Height - LineHeight + 1);
 
-        DrawOutlinedText(count, corner, opacity);
+        DrawOutlinedText(count, corner, countColor);
     }
 
     public void DrawText(string text, Point position, Color color)
@@ -138,7 +142,7 @@ public class Painter
     }
 
     /// <summary>Light text that stays readable over any picture.</summary>
-    public void DrawOutlinedText(string text, Point position, float opacity = 1f)
+    public void DrawOutlinedText(string text, Point position, Color color, float opacity = 1f)
     {
         for (var y = -1; y <= 1; y++)
         {
@@ -146,7 +150,7 @@ public class Painter
                 DrawText(text, position + new Point(x, y), Palette.Ink * opacity);
         }
 
-        DrawText(text, position, Palette.Light * opacity);
+        DrawText(text, position, color * opacity);
     }
 
     private void DrawColumn(Texture2D texture, int column, Point position, float opacity)
