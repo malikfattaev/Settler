@@ -8,7 +8,6 @@ namespace Settler.Interface;
 public class GameCursor(Texture2D picture)
 {
     private MouseCursor _cursor;
-    private bool? _isShown;
 
     /// <param name="scale">Screen pixels in a pixel of the picture.</param>
     public void FitToScreen(int scale)
@@ -18,19 +17,8 @@ public class GameCursor(Texture2D picture)
 
         // The tip of the arrow is the top left pixel.
         _cursor = MouseCursor.FromTexture2D(enlarged, 0, 0);
-        _isShown = null;
         Mouse.SetCursor(_cursor);
         previous?.Dispose();
-    }
-
-    /// <summary>Switches between the game cursor and the one of the system.</summary>
-    public void Update(bool isOn)
-    {
-        if (_isShown == isOn)
-            return;
-
-        _isShown = isOn;
-        Mouse.SetCursor(isOn ? _cursor : MouseCursor.Arrow);
     }
 
     private Texture2D Enlarge(int scale)

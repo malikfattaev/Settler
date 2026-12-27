@@ -38,7 +38,6 @@ public class SettlerGame : Game
             HardwareModeSwitch = false
         };
         Content.RootDirectory = "Assets";
-        IsMouseVisible = true;
 
         // One update per displayed frame keeps the camera motion even.
         IsFixedTimeStep = false;
@@ -76,6 +75,7 @@ public class SettlerGame : Game
             Exit();
 
         _interface.Update(elapsed);
+        IsMouseVisible = _interface.IsCursorVisible;
         _hero.Update(elapsed, _forest);
         _forest.Update(elapsed, _hero);
         _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
