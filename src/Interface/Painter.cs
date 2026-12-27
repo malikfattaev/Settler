@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,6 +10,7 @@ namespace Settler.Interface;
 public class Painter
 {
     public const int IconSize = 20;
+    public const int StatIconSize = 11;
     public const int BarHeight = 10;
 
     private readonly PixelFont _font;
@@ -21,6 +23,7 @@ public class Painter
     private readonly Texture2D _selection;
     private readonly Texture2D _icons;
     private readonly Texture2D _items;
+    private readonly Texture2D _stats;
     private readonly Texture2D _pixel;
 
     public Painter(ContentManager content, SpriteBatch spriteBatch)
@@ -37,6 +40,7 @@ public class Painter
         _selection = content.Load<Texture2D>("Interface/Selection");
         _icons = content.Load<Texture2D>("Interface/Icons");
         _items = content.Load<Texture2D>("Interface/Items");
+        _stats = content.Load<Texture2D>("Interface/Stats");
         _pixel = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
         _pixel.SetData([Color.White]);
     }
@@ -60,6 +64,24 @@ public class Painter
     public int Measure(string text)
     {
         return _font.Measure(text);
+    }
+
+    /// <summary>Splits the text into lines not wider than the given width.</summary>
+    public string[] Wrap(string text, int width)
+    {
+        var lines = new List<string> { "" };
+
+        foreach (var word in text.Split(' '))
+        {
+            var line = lines[^1] == "" ? word : $"{lines[^1]} {word}";
+
+            if (Measure(line) <= width)
+                lines[^1] = line;
+            else
+                lines.Add(word);
+        }
+
+        return [.. lines];
     }
 
     public void DrawFill(Rectangle area, Color color)
@@ -116,12 +138,17 @@ public class Painter
 
     public void DrawIcon(Icon icon, Point position, float opacity = 1f)
     {
-        DrawColumn(_icons, (int)icon, position, opacity);
+        DrawColumn(_icons, (int)icon, position, IconSize, opacity);
     }
 
     public void DrawItem(Item item, Point position, float opacity = 1f)
     {
-        DrawColumn(_items, item.SpriteIndex, position, opacity);
+        DrawColumn(_items, item.SpriteIndex, position, IconSize, opacity);
+    }
+
+    public void DrawStatIcon(StatIcon icon, Point position)
+    {
+        DrawColumn(_stats, (int)icon, position, StatIconSize, 1f);
     }
 
     /// <summary>Draws the stack over a slot, with its count in the corner.</summary>
@@ -167,9 +194,9 @@ public class Painter
         DrawText(text, position, color * opacity);
     }
 
-    private void DrawColumn(Texture2D texture, int column, Point position, float opacity)
+    private void DrawColumn(Texture2D texture, int column, Point position, int width, float opacity)
     {
-        var size = new Point(IconSize);
+        var size = new Point(width);
 
         SpriteBatch.Draw(texture, position.ToVector2(), new Rectangle(new Point(column, 0) * size, size), Color.White * (opacity * Opacity));
     }
