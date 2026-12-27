@@ -11,6 +11,8 @@ public static class PhysicalKeyboard
 {
     private const string Sdl = "SDL2";
 
+    private static readonly byte[] PreviousState;
+
     // SDL keeps this array up to date for as long as the game runs.
     private static readonly IntPtr State;
 
@@ -19,12 +21,25 @@ public static class PhysicalKeyboard
         NativeLibrary.SetDllImportResolver(typeof(PhysicalKeyboard).Assembly, (name, assembly, searchPath) =>
             name == Sdl ? NativeLibrary.Load(GetSdlFileName(), assembly, searchPath) : IntPtr.Zero);
 
-        State = SDL_GetKeyboardState(out _);
+        State = SDL_GetKeyboardState(out var keyCount);
+        PreviousState = new byte[keyCount];
     }
 
     public static bool IsKeyDown(Key key)
     {
         return Marshal.ReadByte(State, (int)key) != 0;
+    }
+
+    /// <summary>Whether the key went down since the last frame.</summary>
+    public static bool IsKeyPressed(Key key)
+    {
+        return IsKeyDown(key) && PreviousState[(int)key] == 0;
+    }
+
+    /// <summary>Remembers the keys that are down now, so holding them is not taken for a new press.</summary>
+    public static void EndFrame()
+    {
+        Marshal.Copy(State, PreviousState, 0, PreviousState.Length);
     }
 
     private static string GetSdlFileName()

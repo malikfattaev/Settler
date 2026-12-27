@@ -6,8 +6,13 @@ public enum Key
     A = 4,
     C = 6,
     D = 7,
+    E = 8,
     S = 22,
     W = 26,
+
+    // The other number keys follow it in order.
+    Digit1 = 30,
+
     Escape = 41,
     Right = 79,
     Left = 80,
