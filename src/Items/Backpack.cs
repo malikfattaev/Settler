@@ -22,14 +22,28 @@ public class Backpack
     /// <summary>Stack taken out of its slot to be moved to another one.</summary>
     public ItemStack? Held { get; private set; }
 
-    /// <summary>Number of the quick slot in the hero's hands. Goes around in a circle.</summary>
+    /// <summary>Number of the last selected quick slot. Goes around in a circle.</summary>
     public int SelectedQuickSlot
     {
         get => _selectedQuickSlot;
-        set => _selectedQuickSlot = (value % QuickSlotCount + QuickSlotCount) % QuickSlotCount;
+        set
+        {
+            _selectedQuickSlot = (value % QuickSlotCount + QuickSlotCount) % QuickSlotCount;
+            HasSelection = true;
+        }
     }
 
-    public ItemStack? Selected => _slots[SelectedQuickSlot];
+    /// <summary>Whether any quick slot is selected. Without it the hero's hands are empty.</summary>
+    public bool HasSelection { get; private set; } = true;
+
+    /// <summary>What the hero has in the hands.</summary>
+    public ItemStack? Selected => HasSelection ? _slots[SelectedQuickSlot] : null;
+
+    /// <summary>Leaves the hero with empty hands until a quick slot is selected again.</summary>
+    public void Deselect()
+    {
+        HasSelection = false;
+    }
 
     public int Count(Item item)
     {

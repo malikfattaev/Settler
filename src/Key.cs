@@ -10,6 +10,7 @@ public enum Key
     F = 9,
     G = 10,
     H = 11,
+    Q = 20,
     S = 22,
     W = 26,
 

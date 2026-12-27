@@ -56,7 +56,7 @@ public class BackpackPanel
         DrawHero(painter);
 
         _storage.Draw(painter, _backpack);
-        _quickSlots.Draw(painter, _backpack, _backpack.SelectedQuickSlot);
+        _quickSlots.Draw(painter, _backpack, _backpack.SelectedQuickSlot, _backpack.HasSelection ? 1f : 0f);
     }
 
     /// <summary>Item under the pointer.</summary>

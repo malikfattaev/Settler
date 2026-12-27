@@ -31,14 +31,14 @@ public class SlotGrid(Point origin, int firstSlot, int slotCount)
     }
 
     /// <param name="selection">Slot with the selection frame. A fraction puts the frame between two slots.</param>
-    public void Draw(Painter painter, Backpack backpack, float? selection = null)
+    /// <param name="selectionOpacity">How well the frame is seen, from 0 to 1.</param>
+    public void Draw(Painter painter, Backpack backpack, float selection = 0f, float selectionOpacity = 0f)
     {
         for (var slot = firstSlot; slot < firstSlot + slotCount; slot++)
             painter.DrawSlot(GetPosition(slot), _glow[slot - firstSlot]);
 
         // The frame overlaps the neighbours, so it goes over all the slots but under the items.
-        if (selection is { } selected)
-            painter.DrawSelection(origin.ToVector2() + new Vector2(selected * (SlotSize + Gap), 0f));
+        painter.DrawSelection(origin.ToVector2() + new Vector2(selection * (SlotSize + Gap), 0f), selectionOpacity);
 
         for (var slot = firstSlot; slot < firstSlot + slotCount; slot++)
         {
