@@ -35,9 +35,14 @@ public class Forest
     // In opacity per second.
     private const float FadeSpeed = 3.5f;
 
-    // How strongly a blow shakes an object, and its turn when the spring is out by one, in radians.
+    // How strongly a blow shakes a tree, and its turn when the spring is out by one, in radians.
     private const float ShakePush = 13f;
     private const float ShakeAngle = 0.018f;
+
+    // Low objects are too short to swing, so they jolt from side to side, fast. The spring is out by that many pixels.
+    private const float JoltPush = 230f;
+    private const float JoltStiffness = 1800f;
+    private const float JoltDamping = 10f;
 
     // The ground is seen at an angle, so distances up and down the screen look shorter than they are.
     private const float DepthStretch = 1.6f;
@@ -135,13 +140,16 @@ public class Forest
     public void Replace(Prop prop)
     {
         _changes[prop.Cell] = prop.Kind.Remains is { } remains ? prop with { Kind = remains } : null;
+        _shaken.Remove(prop.Cell);
     }
 
     /// <param name="side">-1 to push the object to the left, 1 to the right.</param>
     public void Shake(Prop prop, int side)
     {
-        _shaken.TryAdd(prop.Cell, new Spring());
-        _shaken[prop.Cell].Push(ShakePush * side);
+        var isTall = prop.Kind.HasCrown;
+
+        _shaken.TryAdd(prop.Cell, isTall ? new Spring() : new Spring(JoltStiffness, JoltDamping));
+        _shaken[prop.Cell].Push((isTall ? ShakePush : JoltPush) * side);
     }
 
     /// <summary>Moves a body out of solid objects and takes away the speed it had towards them, so it slides along.</summary>
@@ -204,9 +212,11 @@ public class Forest
 
     private void Draw(SpriteBatch spriteBatch, Prop prop, Vector2 position, Color color, float layerDepth)
     {
-        var angle = _shaken.TryGetValue(prop.Cell, out var spring) ? spring.Value * ShakeAngle : 0f;
+        var shake = _shaken.TryGetValue(prop.Cell, out var spring) ? spring.Value : 0f;
+        var angle = prop.Kind.HasCrown ? shake * ShakeAngle : 0f;
+        var jolt = prop.Kind.HasCrown ? Vector2.Zero : new Vector2(shake, 0f);
 
-        prop.Kind.Draw(spriteBatch, position, prop.Variant, _sway.GetLean(prop.Cell), angle, color, layerDepth);
+        prop.Kind.Draw(spriteBatch, position + jolt, prop.Variant, _sway.GetLean(prop.Cell), angle, color, layerDepth);
     }
 
     /// <summary>Distance over the ground from the feet to the edge of the object.</summary>

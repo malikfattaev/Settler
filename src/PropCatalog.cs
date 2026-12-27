@@ -10,7 +10,7 @@ public class PropCatalog
 {
     private static readonly Color[] BarkChips = [new(247, 228, 191), new(255, 244, 218), new(228, 190, 144)];
     private static readonly Color[] BirchChips = [new(247, 228, 191), new(255, 252, 244), new(228, 190, 144)];
-    private static readonly Color[] StoneChips = [new(226, 225, 225), new(180, 183, 195), new(156, 159, 176)];
+    private static readonly Color[] StoneChips = [new(250, 248, 242), new(156, 159, 176), new(111, 113, 134)];
 
     private static readonly Color[] PineLeaves = [new(74, 128, 123), new(90, 148, 134), new(172, 212, 178)];
     private static readonly Color[] OakLeaves = [new(82, 140, 112), new(126, 181, 129), new(216, 238, 171)];

@@ -3,11 +3,10 @@ using System;
 namespace Settler;
 
 /// <summary>An offset pulled towards a target that overshoots and swings before it settles.</summary>
-public class Spring
+/// <param name="stiffness">How hard it pulls back. Stiffer springs swing faster.</param>
+/// <param name="damping">How quickly the swing fades.</param>
+public class Spring(float stiffness = 170f, float damping = 7f)
 {
-    private const float Stiffness = 170f;
-    private const float Damping = 7f;
-
     // Longer steps would make the swing grow instead of fade.
     private const float MaxStep = 1f / 30f;
 
@@ -29,7 +28,7 @@ public class Spring
     {
         var step = MathF.Min(elapsed, MaxStep);
 
-        _velocity += ((target - Value) * Stiffness - _velocity * Damping) * step;
+        _velocity += ((target - Value) * stiffness - _velocity * damping) * step;
         Value += _velocity * step;
     }
 }
