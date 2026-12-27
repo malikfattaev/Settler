@@ -22,6 +22,10 @@ public class TallGrass
     private const int MaxLean = 8;
     private const int LeanCount = MaxLean * 2 + 1;
 
+    // How far around an area tufts are removed to keep it clear. They stand up, so those below hide the most.
+    private const int ClearMargin = 9;
+    private const int ClearMarginBelow = 13;
+
     private static readonly Point CellSize = new(12, 8);
     private static readonly Vector2 MaxScatter = new(5, 3);
     private static readonly Point TuftSize = new(32, 20);
@@ -73,6 +77,22 @@ public class TallGrass
     public void Pull(Vector2 place)
     {
         _pulled.UnionWith(GetTuftsAround(place, PullReach).Select(tuft => tuft.Cell));
+    }
+
+    /// <summary>Removes the tufts that grow in the given area or hang over it.</summary>
+    /// <returns>Whether there was any grass in the area itself.</returns>
+    public bool Clear(Rectangle area)
+    {
+        var cleared = new Rectangle(
+            area.X - ClearMargin,
+            area.Y,
+            area.Width + ClearMargin * 2,
+            area.Height + ClearMarginBelow);
+        var tufts = GetTufts(cleared).ToArray();
+
+        _pulled.UnionWith(tufts.Select(tuft => tuft.Cell));
+
+        return tufts.Any(tuft => area.Contains(tuft.Root));
     }
 
     /// <summary>Whether tall grass covers the given place of the untouched world.</summary>
@@ -135,8 +155,16 @@ public class TallGrass
     /// <summary>Tufts rooted in the oval with the given half size.</summary>
     private IEnumerable<(Point Cell, Vector2 Root)> GetTuftsAround(Vector2 center, Vector2 reach)
     {
-        var first = ToCell(center - reach - MaxScatter);
-        var last = ToCell(center + reach + MaxScatter);
+        var corner = (center - reach).ToPoint();
+        var area = new Rectangle(corner, (center + reach).ToPoint() + new Point(1) - corner);
+
+        return GetTufts(area).Where(tuft => ((tuft.Root - center) / reach).LengthSquared() < 1f);
+    }
+
+    private IEnumerable<(Point Cell, Vector2 Root)> GetTufts(Rectangle area)
+    {
+        var first = ToCell(area.Location.ToVector2() - MaxScatter);
+        var last = ToCell((area.Location + area.Size).ToVector2() + MaxScatter);
 
         for (var row = first.Y; row <= last.Y; row++)
         {
@@ -144,7 +172,7 @@ public class TallGrass
             {
                 var cell = new Point(column, row);
 
-                if (Stands(cell) && ((GetRoot(cell) - center) / reach).LengthSquared() < 1f)
+                if (Stands(cell) && area.Contains(GetRoot(cell)))
                     yield return (cell, GetRoot(cell));
             }
         }
