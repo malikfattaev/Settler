@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>Trees, bushes, rocks and stumps scattered over the world, at most one per grid cell. Bushes sway when walked through, the rest is solid.</summary>
+/// <summary>Trees, bushes, rocks and smaller things scattered over the world, at most one per grid cell. Bushes sway when walked through, trees shake when hit.</summary>
 public class Forest
 {
     // Size of dense and sparse areas, and of groves where one kind of tree prevails.
@@ -17,10 +17,11 @@ public class Forest
     private const float GroveSize = 340f;
     private const float GroveMixing = 0.3f;
 
-    // Chance of a cell to hold a tree in the open and in the thick of the forest, or something low otherwise.
+    // Chance of a cell to hold a tree in the open and in the thick of the forest, something low otherwise, or at least some litter.
     private const float MinTreeChance = 0.05f;
     private const float MaxTreeChance = 0.5f;
     private const float LowPropChance = 0.45f;
+    private const float LitterChance = 0.4f;
 
     // The hero wakes up in the middle of a small glade.
     private const float GladeRadius = 85f;
@@ -33,6 +34,16 @@ public class Forest
 
     // In opacity per second.
     private const float FadeSpeed = 3.5f;
+
+    // How strongly a blow shakes an object, and its turn when the spring is out by one, in radians.
+    private const float ShakePush = 13f;
+    private const float ShakeAngle = 0.018f;
+
+    // The ground is seen at an angle, so distances up and down the screen look shorter than they are.
+    private const float DepthStretch = 1.6f;
+
+    // How far from the aim, as a cosine, an object can be to be hit.
+    private const float AimPrecision = 0.6f;
 
     private const int CollisionPasses = 4;
     private const float ContactTolerance = 0.001f;
@@ -47,28 +58,22 @@ public class Forest
     // Half size of the area around the feet where bushes are touched.
     private static readonly Vector2 TouchReach = new(30, 18);
 
-    private readonly PropKind[] _trees;
-    private readonly PropKind[] _lowProps;
+    private readonly PropCatalog _catalog;
+
+    // What stands in the cells changed by the hero, or nothing.
+    private readonly Dictionary<Point, Prop?> _changes = new();
 
     // Only trees that are not fully opaque.
     private readonly Dictionary<Point, float> _fadedTrees = new();
+
+    // Only objects that still shake after a blow.
+    private readonly Dictionary<Point, Spring> _shaken = new();
 
     private readonly Sway _sway = new(TouchReach);
 
     public Forest(ContentManager content)
     {
-        _trees =
-        [
-            new PropKind(content.Load<Texture2D>("Nature/Pine"), 112, new Vector2(9, 5), new Rectangle(12, 30, 88, 176)),
-            new PropKind(content.Load<Texture2D>("Nature/Oak"), 136, new Vector2(11, 5), new Rectangle(18, 14, 100, 120)),
-            new PropKind(content.Load<Texture2D>("Nature/Birch"), 104, new Vector2(7, 4), new Rectangle(16, 12, 72, 134))
-        ];
-        _lowProps =
-        [
-            new PropKind(content.Load<Texture2D>("Nature/Bush"), 60, new Vector2(18, 6), maxLean: 8),
-            new PropKind(content.Load<Texture2D>("Nature/Rock"), 60, new Vector2(18, 7)),
-            new PropKind(content.Load<Texture2D>("Nature/Stump"), 44, new Vector2(11, 6))
-        ];
+        _catalog = new PropCatalog(content);
     }
 
     // Kept apart from the seeds of the tall grass.
@@ -79,6 +84,7 @@ public class Forest
         Grove,
         Tree,
         LowProp,
+        Litter,
         Kind,
         Variant,
         ScatterX,
@@ -90,10 +96,52 @@ public class Forest
 
     public void Update(float elapsed, Hero hero)
     {
-        var bushes = GetProps(new Rectangle(hero.Feet.ToPoint(), Point.Zero)).Where(prop => !prop.Kind.IsSolid);
+        var bushes = GetProps(new Rectangle(hero.Feet.ToPoint(), Point.Zero)).Where(prop => prop.Kind.CanSway);
 
         _sway.Update(elapsed, hero.Feet, hero.Speed, bushes.Select(prop => (prop.Cell, prop.Root)));
         FadeCrowns(elapsed, hero.Body, hero.Depth);
+
+        foreach (var (cell, spring) in _shaken)
+        {
+            spring.Update(0f, elapsed);
+
+            if (spring.IsAtRest)
+                _shaken.Remove(cell);
+        }
+    }
+
+    /// <summary>The solid object a blow lands on: within reach and in the direction of the aim, or right under it.</summary>
+    /// <param name="aim">Point of the world the hero aims at.</param>
+    public Prop? FindSolid(Hero hero, Vector2 aim, float reach)
+    {
+        return GetPropsNear(hero.Feet, reach)
+            .Where(prop => prop.Kind.IsSolid && (prop.Kind.Contains(aim, prop.Root) || IsAimedAt(prop, hero, aim)))
+            .OrderBy(prop => Vector2.Distance(prop.Root, aim))
+            .Cast<Prop?>()
+            .FirstOrDefault();
+    }
+
+    /// <summary>The nearest thing that can be taken with bare hands.</summary>
+    public Prop? FindGatherable(Vector2 feet, float reach)
+    {
+        return GetPropsNear(feet, reach)
+            .Where(prop => prop.Kind.IsGatherable)
+            .OrderBy(prop => GetGap(prop, feet))
+            .Cast<Prop?>()
+            .FirstOrDefault();
+    }
+
+    /// <summary>Takes the object away and puts there what remains of it.</summary>
+    public void Replace(Prop prop)
+    {
+        _changes[prop.Cell] = prop.Kind.Remains is { } remains ? prop with { Kind = remains } : null;
+    }
+
+    /// <param name="side">-1 to push the object to the left, 1 to the right.</param>
+    public void Shake(Prop prop, int side)
+    {
+        _shaken.TryAdd(prop.Cell, new Spring());
+        _shaken[prop.Cell].Push(ShakePush * side);
     }
 
     /// <summary>Moves a body out of solid objects and takes away the speed it had towards them, so it slides along.</summary>
@@ -144,14 +192,40 @@ public class Forest
         {
             var color = Color.White * _fadedTrees.GetValueOrDefault(prop.Cell, 1f);
 
-            prop.Kind.Draw(spriteBatch, prop.Root, prop.Variant, _sway.GetLean(prop.Cell), color, DepthOrder.At(prop.Front, visibleArea));
+            Draw(spriteBatch, prop, prop.Root, color, DepthOrder.At(prop.Front, visibleArea));
         }
     }
 
     public void DrawShadows(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
         foreach (var prop in GetProps(visibleArea))
-            prop.Kind.Draw(spriteBatch, Shadows.GetSource(prop.Root), prop.Variant, _sway.GetLean(prop.Cell), Color.Black, 0f);
+            Draw(spriteBatch, prop, Shadows.GetSource(prop.Root), Color.Black, 0f);
+    }
+
+    private void Draw(SpriteBatch spriteBatch, Prop prop, Vector2 position, Color color, float layerDepth)
+    {
+        var angle = _shaken.TryGetValue(prop.Cell, out var spring) ? spring.Value * ShakeAngle : 0f;
+
+        prop.Kind.Draw(spriteBatch, position, prop.Variant, _sway.GetLean(prop.Cell), angle, color, layerDepth);
+    }
+
+    /// <summary>Distance over the ground from the feet to the edge of the object.</summary>
+    private static float GetGap(Prop prop, Vector2 feet)
+    {
+        return ((prop.Root - feet) * new Vector2(1f, DepthStretch)).Length() - prop.Kind.Footprint.X;
+    }
+
+    private static bool IsAimedAt(Prop prop, Hero hero, Vector2 aim)
+    {
+        var wayToAim = aim - hero.Center;
+        var wayToProp = prop.Root - hero.Feet;
+
+        return Vector2.Dot(wayToAim, wayToProp) >= AimPrecision * wayToAim.Length() * wayToProp.Length();
+    }
+
+    private IEnumerable<Prop> GetPropsNear(Vector2 feet, float reach)
+    {
+        return GetProps(new Rectangle(feet.ToPoint(), Point.Zero)).Where(prop => GetGap(prop, feet) <= reach);
     }
 
     private static bool Hides(Prop prop, Rectangle body, float depth)
@@ -205,6 +279,12 @@ public class Forest
 
     private Prop? GetProp(Point cell)
     {
+        return _changes.TryGetValue(cell, out var prop) ? prop : Generate(cell);
+    }
+
+    /// <summary>What grows in the cell of the untouched world.</summary>
+    private Prop? Generate(Point cell)
+    {
         var scatter = new Vector2(GetRandom(cell, Seed.ScatterX) - 0.5f, GetRandom(cell, Seed.ScatterY) - 0.5f);
         var root = Vector2.Round((cell * CellSize).ToVector2() + scatter * 2f * MaxScatter);
 
@@ -215,8 +295,12 @@ public class Forest
 
         if (GetRandom(cell, Seed.Tree) < GetTreeChance(root))
             kind = PickTree(cell, root);
-        else if (GetRandom(cell, Seed.LowProp) < LowPropChance && IsClearOfGrass(root))
-            kind = Pick(_lowProps, GetRandom(cell, Seed.Kind));
+        else if (!IsClearOfGrass(root))
+            return null;
+        else if (GetRandom(cell, Seed.LowProp) < LowPropChance)
+            kind = Pick(_catalog.LowProps, GetRandom(cell, Seed.Kind));
+        else if (GetRandom(cell, Seed.Litter) < LitterChance)
+            kind = Pick(_catalog.Litter, GetRandom(cell, Seed.Kind));
         else
             return null;
 
@@ -240,7 +324,7 @@ public class Forest
             GetRandom(cell, Seed.Kind),
             GroveMixing);
 
-        return Pick(_trees, grove);
+        return Pick(_catalog.Trees, grove);
     }
 
     private static PropKind Pick(PropKind[] kinds, float value)
@@ -251,11 +335,5 @@ public class Forest
     private static bool IsClearOfGrass(Vector2 root)
     {
         return !TallGrass.GrowsAt(root) && !TallGrass.GrowsAt(root + new Vector2(0f, GrassClearance));
-    }
-
-    private readonly record struct Prop(Point Cell, PropKind Kind, int Variant, Vector2 Root)
-    {
-        /// <summary>Point of the object nearest to the viewer.</summary>
-        public Vector2 Front => Root + new Vector2(0f, Kind.Footprint.Y);
     }
 }

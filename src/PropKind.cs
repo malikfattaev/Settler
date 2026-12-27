@@ -1,6 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Settler.Items;
 
 namespace Settler;
 
@@ -10,6 +11,9 @@ public class PropKind
     // Empty rows of the texture below the object.
     private const int BaseMargin = 3;
 
+    // Rows of the trunk that stay in the ground when a tree falls.
+    private const int StumpHeight = 12;
+
     private readonly Texture2D _texture;
     private readonly Point _size;
     private readonly Vector2 _origin;
@@ -18,7 +22,7 @@ public class PropKind
 
     /// <param name="footprint">Half size of the part that touches the ground.</param>
     /// <param name="crown">Part of the texture that rises over whoever stands behind. Low objects have none.</param>
-    /// <param name="maxLean">How many pixels the top of a soft object can lean to a side. Zero for solid objects.</param>
+    /// <param name="maxLean">How many pixels the top of a soft object can lean to a side.</param>
     public PropKind(Texture2D texture, int width, Vector2 footprint, Rectangle? crown = null, int maxLean = 0)
     {
         _texture = texture;
@@ -33,10 +37,36 @@ public class PropKind
 
     public int VariantCount { get; }
 
-    /// <summary>Solid objects stop whoever walks into them, soft ones lean and let through.</summary>
-    public bool IsSolid => _maxLean == 0;
+    /// <summary>Solid objects stop whoever walks into them.</summary>
+    public bool IsSolid { get; init; } = true;
+
+    /// <summary>Whether the object leans when somebody walks through it.</summary>
+    public bool CanSway => _maxLean > 0;
 
     public Vector2 Footprint { get; }
+
+    public bool HasCrown => _crown is not null;
+
+    /// <summary>How high the object rises over its root.</summary>
+    public float Height => _origin.Y;
+
+    /// <summary>Damage it takes to chop the object down. Zero if an axe can't do it.</summary>
+    public int Toughness { get; init; }
+
+    /// <summary>What the object gives to whoever chops it down or picks it.</summary>
+    public ItemStack? Yield { get; init; }
+
+    /// <summary>What stays in place of the object, with the same variants.</summary>
+    public PropKind Remains { get; init; }
+
+    /// <summary>Whether bare hands are enough to take what the object gives.</summary>
+    public bool IsGatherable => Yield is not null && Toughness == 0;
+
+    /// <summary>Colours of the bits that fly off when the object is hit.</summary>
+    public Color[] Chips { get; init; } = [];
+
+    /// <summary>Colours of the leaves that fall when the object is hit.</summary>
+    public Color[] Leaves { get; init; } = [];
 
     /// <summary>Whether the crown of an object with the given root rises over a part of the area.</summary>
     public bool Covers(Rectangle area, Vector2 root)
@@ -49,12 +79,29 @@ public class PropKind
         return crown.Intersects(area);
     }
 
+    /// <summary>Whether the picture of an object with the given root takes the point.</summary>
+    public bool Contains(Vector2 point, Vector2 root)
+    {
+        return new Rectangle((root - _origin).ToPoint(), _size).Contains(point);
+    }
+
     /// <param name="lean">From -1, all the way to the left, to 1, all the way to the right.</param>
-    public void Draw(SpriteBatch spriteBatch, Vector2 root, int variant, float lean, Color color, float layerDepth)
+    /// <param name="angle">Turn around the root, clockwise in radians.</param>
+    public void Draw(SpriteBatch spriteBatch, Vector2 root, int variant, float lean, float angle, Color color, float layerDepth)
     {
         var leanRow = Math.Clamp((int)MathF.Round(lean * _maxLean), -_maxLean, _maxLean) + _maxLean;
         var source = new Rectangle(new Point(variant, leanRow) * _size, _size);
 
-        spriteBatch.Draw(_texture, root, source, color, 0f, _origin, 1f, SpriteEffects.None, layerDepth);
+        spriteBatch.Draw(_texture, root, source, color, angle, _origin, 1f, SpriteEffects.None, layerDepth);
+    }
+
+    /// <summary>Draws a cut tree without its stump, turned around the cut.</summary>
+    /// <param name="angle">Clockwise in radians.</param>
+    public void DrawFalling(SpriteBatch spriteBatch, Vector2 root, int variant, float angle, Color color, float layerDepth)
+    {
+        var source = new Rectangle(variant * _size.X, 0, _size.X, _size.Y - BaseMargin - StumpHeight);
+        var pivot = new Vector2(_origin.X, source.Height);
+
+        spriteBatch.Draw(_texture, root + pivot - _origin, source, color, angle, pivot, 1f, SpriteEffects.None, layerDepth);
     }
 }

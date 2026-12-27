@@ -19,6 +19,12 @@ public class Spring
 
     public bool IsAtRest => MathF.Abs(Value) < RestThreshold && MathF.Abs(_velocity) < RestThreshold;
 
+    /// <summary>Adds to the speed at once, like a blow.</summary>
+    public void Push(float speed)
+    {
+        _velocity += speed;
+    }
+
     public void Update(float target, float elapsed)
     {
         var step = MathF.Min(elapsed, MaxStep);
