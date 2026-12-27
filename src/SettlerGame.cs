@@ -1,6 +1,8 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using Settler.Interface;
+using Settler.Items;
 
 namespace Settler;
 
@@ -19,6 +21,7 @@ public class SettlerGame : Game
     private Shadows _shadows;
     private Sunlight _sunlight;
     private Camera _camera;
+    private GameInterface _interface;
 
     public SettlerGame()
     {
@@ -45,20 +48,27 @@ public class SettlerGame : Game
         _shadows = new Shadows(GraphicsDevice);
         _sunlight = new Sunlight(Content);
         _camera = new Camera(GraphicsDevice.Viewport.Bounds.Size, _hero.Center);
+        _interface = new GameInterface(Content, _spriteBatch, _hero, CreateBackpack());
     }
 
     protected override void Update(GameTime gameTime)
     {
         var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-        if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || PhysicalKeyboard.IsKeyDown(Key.Escape))
+        // With the backpack open the key only closes it.
+        var isEscapePressed = !_interface.IsBackpackOpen && PhysicalKeyboard.IsKeyPressed(Key.Escape);
+
+        if (isEscapePressed || GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed)
             Exit();
 
+        _interface.Update(elapsed, Mouse.GetState());
         _hero.Update(elapsed, _forest);
         _forest.Update(elapsed, _hero);
         _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
+
+        PhysicalKeyboard.EndFrame();
 
         base.Update(gameTime);
     }
@@ -91,7 +101,19 @@ public class SettlerGame : Game
 
         _sunlight.Draw(_spriteBatch, visibleArea, _camera.Transform);
 
+        _interface.Draw();
+
         base.Draw(gameTime);
+    }
+
+    private static Backpack CreateBackpack()
+    {
+        var backpack = new Backpack();
+
+        foreach (var stack in ItemCatalog.StarterKit)
+            backpack.TryAdd(stack);
+
+        return backpack;
     }
 
     private void DrawShadows(Rectangle visibleArea)
