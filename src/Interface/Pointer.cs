@@ -12,7 +12,7 @@ public class Pointer
     private const int WheelNotch = 120;
 
     private Sdl.MouseButtons _buttons;
-    private Sdl.MouseButtons _previousButtons;
+    private Sdl.MouseButtons _clicks;
     private int _wheel;
     private int _previousWheel;
 
@@ -26,9 +26,9 @@ public class Pointer
 
     public bool IsLeftDown => _buttons.HasFlag(Sdl.MouseButtons.Left);
 
-    public bool IsLeftPressed => IsPressed(Sdl.MouseButtons.Left);
+    public bool IsLeftPressed => _clicks.HasFlag(Sdl.MouseButtons.Left);
 
-    public bool IsRightPressed => IsPressed(Sdl.MouseButtons.Right);
+    public bool IsRightPressed => _clicks.HasFlag(Sdl.MouseButtons.Right);
 
     /// <summary>Notches the wheel has turned since the last update, positive when scrolling down.</summary>
     public int WheelSteps => (_previousWheel - _wheel) / WheelNotch;
@@ -36,18 +36,13 @@ public class Pointer
     /// <param name="scale">Screen pixels in a pixel of the interface.</param>
     public void Update(int scale)
     {
-        _previousButtons = _buttons;
         _previousWheel = _wheel;
 
         _buttons = Sdl.GetMouseState(out var x, out var y);
+        _clicks = Sdl.TakeClicks();
         _wheel = Mouse.GetState().ScrollWheelValue;
         ScreenPosition = new Point(x, y);
         Position = ScreenPosition / new Point(scale);
         Remainder = ScreenPosition.ToVector2() / scale - Position.ToVector2();
-    }
-
-    private bool IsPressed(Sdl.MouseButtons button)
-    {
-        return _buttons.HasFlag(button) && !_previousButtons.HasFlag(button);
     }
 }
