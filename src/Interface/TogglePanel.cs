@@ -22,7 +22,7 @@ public class TogglePanel
         _toggles =
         [
             new Toggle(Icon.Tile, Labels.TileHighlight, Key.G, () => settings.IsTileHighlightOn, isOn => settings.IsTileHighlightOn = isOn),
-            new Toggle(Icon.Cursor, Labels.Cursor, null, () => settings.IsCursorOn, isOn => settings.IsCursorOn = isOn)
+            new Toggle(Icon.Cursor, Labels.Cursor, Key.H, () => settings.IsCursorOn, isOn => settings.IsCursorOn = isOn)
         ];
 
         var height = _toggles.Length * (SlotGrid.SlotSize + SlotGrid.Gap) - SlotGrid.Gap + Padding * 2;
@@ -40,7 +40,7 @@ public class TogglePanel
     {
         foreach (var toggle in _toggles)
         {
-            if (toggle.Key is { } key && PhysicalKeyboard.IsKeyPressed(key))
+            if (PhysicalKeyboard.IsKeyPressed(toggle.Key))
                 toggle.Flip();
         }
     }
@@ -80,9 +80,8 @@ public class TogglePanel
             return null;
 
         var toggle = _toggles[index];
-        var hint = $"{toggle.Name}: {(toggle.IsOn() ? Labels.On : Labels.Off)}";
 
-        return toggle.Key is { } key ? $"{hint} ({key})" : hint;
+        return $"{toggle.Name}: {(toggle.IsOn() ? Labels.On : Labels.Off)} ({toggle.Key})";
     }
 
     private int? GetIndexAt(Point point)
@@ -103,7 +102,7 @@ public class TogglePanel
         return new Rectangle(_area.X + Padding, top, SlotGrid.SlotSize, SlotGrid.SlotSize);
     }
 
-    private record Toggle(Icon Icon, string Name, Key? Key, Func<bool> IsOn, Action<bool> Set)
+    private record Toggle(Icon Icon, string Name, Key Key, Func<bool> IsOn, Action<bool> Set)
     {
         public void Flip()
         {
