@@ -238,12 +238,14 @@ public class Forest
         return ((prop.Root - feet) * new Vector2(1f, DepthStretch)).Length() - prop.Kind.Footprint.X;
     }
 
+    /// <summary>Whether the aim is on the side of the object, seen from the body or from the feet of the hero.</summary>
     private static bool IsAimedAt(Prop prop, Hero hero, Vector2 aim)
     {
-        var wayToAim = aim - hero.Center;
         var wayToProp = prop.Root - hero.Feet;
 
-        return Vector2.Dot(wayToAim, wayToProp) >= AimPrecision * wayToAim.Length() * wayToProp.Length();
+        return IsAlong(aim - hero.Center) || IsAlong(aim - hero.Feet);
+
+        bool IsAlong(Vector2 wayToAim) => Vector2.Dot(wayToAim, wayToProp) >= AimPrecision * wayToAim.Length() * wayToProp.Length();
     }
 
     private IEnumerable<Prop> GetPropsNear(Vector2 feet, float reach)

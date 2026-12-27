@@ -106,7 +106,7 @@ public class SettlerGame : Game
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
 
-        _tileHighlight.Update(elapsed, _settings.IsTileHighlightOn ? _handwork.TileAim : null, _handwork.CanUseOn);
+        _tileHighlight.Update(elapsed, _settings.IsTileHighlightOn ? _handwork.TileTarget : null);
         _interface.UpdatePrompt(elapsed, _handwork.Gatherable?.Kind.Pickings[0].Item, _camera.ToScreen(_hero.HeadTop));
 
         PhysicalKeyboard.EndFrame();

@@ -11,8 +11,8 @@ public class TileHighlight
     private const float FrameOpacity = 0.95f;
 
     // How fast the frame catches up with the pointer, changes colour and appears.
-    private const float FollowSpeed = 32f;
-    private const float ColorSpeed = 20f;
+    private const float FollowSpeed = 80f;
+    private const float ColorSpeed = 30f;
     private const float FadeSpeed = 14f;
 
     private static readonly Color FreeColor = new(255, 224, 92);
@@ -30,18 +30,16 @@ public class TileHighlight
         _pixel.SetData([Color.White]);
     }
 
-    /// <param name="pointer">Point of the world under the pointer, or nothing if the frame should be hidden.</param>
-    /// <param name="isFree">Tells whether the item can be used on a tile.</param>
-    public void Update(float elapsed, Vector2? pointer, Func<Point, bool> isFree)
+    /// <param name="target">What to frame, or nothing if the frame should be hidden.</param>
+    public void Update(float elapsed, TileTarget? target)
     {
-        _opacity = Approach(_opacity, pointer is null ? 0f : 1f, FadeSpeed * elapsed);
+        _opacity = Approach(_opacity, target is null ? 0f : 1f, FadeSpeed * elapsed);
 
-        if (pointer is not { } position)
+        if (target is not { } tiles)
             return;
 
-        var tile = TileGrid.GetTile(position);
-        var corner = TileGrid.GetArea(tile).Location.ToVector2();
-        var targetBlockedShare = isFree(tile) ? 0f : 1f;
+        var corner = tiles.Area.Location.ToVector2();
+        var targetBlockedShare = tiles.IsPossible ? 0f : 1f;
         var isAppearing = _opacity < 0.1f;
 
         // A hidden frame appears right in its place instead of flying in from the last one.
