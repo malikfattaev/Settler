@@ -76,6 +76,10 @@ public class Hero
 
     public Vector2 Center => _position + FeetToCenter;
 
+    public Vital Health { get; } = new(100);
+
+    public Vital Food { get; } = new(100);
+
     /// <summary>Area the hero takes on screen.</summary>
     public Rectangle Body => new(Center.ToPoint() - BodySize / new Point(2), BodySize);
 
@@ -122,28 +126,34 @@ public class Hero
 
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
-        Draw(spriteBatch, _position, Color.White, DepthOrder.At(new Vector2(_position.X, Depth), visibleArea));
+        Draw(spriteBatch, _position, _direction, Color.White, DepthOrder.At(new Vector2(_position.X, Depth), visibleArea));
     }
 
     /// <summary>Shows the hero through the leaves above.</summary>
     /// <param name="cover">How much the hero is hidden, from 0 to 1.</param>
     public void DrawThroughLeaves(SpriteBatch spriteBatch, float cover)
     {
-        Draw(spriteBatch, _position, Color.White * (cover * ThroughLeavesOpacity), 1f);
+        Draw(spriteBatch, _position, _direction, Color.White * (cover * ThroughLeavesOpacity), 1f);
+    }
+
+    /// <summary>Draws the hero facing the player, in the same pose as in the world.</summary>
+    public void DrawPortrait(SpriteBatch spriteBatch, Vector2 feet, Color color)
+    {
+        Draw(spriteBatch, feet, Direction.Down, color, 0f);
     }
 
     public void DrawShadow(SpriteBatch spriteBatch)
     {
-        Draw(spriteBatch, Shadows.GetSource(_position), Color.Black, 0f);
+        Draw(spriteBatch, Shadows.GetSource(_position), _direction, Color.Black, 0f);
     }
 
-    private void Draw(SpriteBatch spriteBatch, Vector2 position, Color color, float layerDepth)
+    private void Draw(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
     {
         var isChangingPose = _crouchDepth is > 0f and < 1f;
         var animation = isChangingPose ? _crouchDown : _animation;
         var progress = isChangingPose ? _crouchDepth : _progress;
 
-        animation.Draw(spriteBatch, position, FeetOrigin, _direction, progress, color, layerDepth);
+        animation.Draw(spriteBatch, position, FeetOrigin, direction, progress, color, layerDepth);
     }
 
     private void Move(float elapsed, Forest forest)
