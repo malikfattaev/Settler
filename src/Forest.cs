@@ -59,9 +59,9 @@ public class Forest
     {
         _trees =
         [
-            new PropKind(content.Load<Texture2D>("Nature/Pine"), 136, new Vector2(9, 5), new Rectangle(24, 30, 88, 176)),
+            new PropKind(content.Load<Texture2D>("Nature/Pine"), 112, new Vector2(9, 5), new Rectangle(12, 30, 88, 176)),
             new PropKind(content.Load<Texture2D>("Nature/Oak"), 136, new Vector2(11, 5), new Rectangle(18, 14, 100, 120)),
-            new PropKind(content.Load<Texture2D>("Nature/Birch"), 136, new Vector2(7, 4), new Rectangle(32, 12, 72, 134))
+            new PropKind(content.Load<Texture2D>("Nature/Birch"), 104, new Vector2(7, 4), new Rectangle(16, 12, 72, 134))
         ];
         _lowProps =
         [
