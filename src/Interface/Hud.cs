@@ -39,6 +39,8 @@ public class Hud
     private readonly Rectangle _bookButton;
     private readonly Rectangle _vitalsPanel;
     private readonly Glow _buttonGlow = new(2);
+    private readonly VitalLevel _healthLevel;
+    private readonly VitalLevel _foodLevel;
 
     private Item _selectedItem;
     private Item _namedItem;
@@ -52,6 +54,8 @@ public class Hud
     {
         _hero = hero;
         _backpack = backpack;
+        _healthLevel = new VitalLevel(hero.Health);
+        _foodLevel = new VitalLevel(hero.Food);
 
         var panelSize = new Point(SlotGrid.Width, SlotGrid.SlotSize) + new Point(PanelPadding * 2);
         var bottom = screenSize.Y - Margin;
@@ -102,6 +106,8 @@ public class Hud
 
     public void Update(float elapsed, Point pointer)
     {
+        _healthLevel.Update(elapsed);
+        _foodLevel.Update(elapsed);
         _quickSlots.Update(elapsed, pointer);
         _buttonGlow.Update(elapsed, _backpackButton.Contains(pointer) ? 0 : _bookButton.Contains(pointer) ? 1 : null);
         _nameTimeLeft = MathF.Max(0f, _nameTimeLeft - elapsed);
@@ -124,8 +130,8 @@ public class Hud
     public void Draw(Painter painter, float backpackVisibility)
     {
         painter.DrawPanel(_vitalsPanel);
-        DrawVital(painter, 0, Icon.Heart, _hero.Health, Palette.Health);
-        DrawVital(painter, 1, Icon.Food, _hero.Food, Palette.Food);
+        DrawVital(painter, 0, Icon.Heart, _hero.Health, _healthLevel, Palette.Health);
+        DrawVital(painter, 1, Icon.Food, _hero.Food, _foodLevel, Palette.Food);
 
         painter.DrawPanel(_buttonPanel);
         DrawButton(painter, _backpackButton, Icon.Backpack, _buttonGlow[0], backpackVisibility);
@@ -159,12 +165,12 @@ public class Hud
         painter.DrawIcon(icon, area.Location + new Point((SlotGrid.SlotSize - Painter.IconSize) / 2));
     }
 
-    private void DrawVital(Painter painter, int row, Icon icon, Vital vital, Color color)
+    private void DrawVital(Painter painter, int row, Icon icon, Vital vital, VitalLevel level, Color color)
     {
         var corner = _vitalsPanel.Location + new Point(0, VitalsPadding + row * VitalHeight);
 
         painter.DrawIcon(icon, corner + new Point(VitalsPadding, (VitalHeight - Painter.IconSize) / 2));
-        painter.DrawBar(corner + new Point(VitalBarLeft, (VitalHeight - Painter.BarHeight) / 2), VitalBarWidth, vital.Share, color);
+        painter.DrawBar(corner + new Point(VitalBarLeft, (VitalHeight - Painter.BarHeight) / 2), VitalBarWidth, level.Share, color);
         painter.DrawText(vital.Value.ToString(), corner + new Point(VitalValueLeft, (VitalHeight - painter.LineHeight) / 2), Palette.Ink);
     }
 

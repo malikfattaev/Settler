@@ -63,6 +63,7 @@ public class BackpackWindow
         var change = elapsed / OpeningDuration;
         _openness = Math.Clamp(_openness + (IsOpen ? change : -change), 0f, 1f);
         _togglePanel.UpdateKeys();
+        _backpackPanel.UpdateVitals(elapsed);
         _card.Update(elapsed, IsOpen && _backpack.Held is null ? GetItemAt(pointer.Position) : null);
 
         if (!IsOpen)

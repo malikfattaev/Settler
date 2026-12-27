@@ -22,14 +22,25 @@ public class BackpackPanel
     private readonly Backpack _backpack;
     private readonly SlotGrid _storage;
     private readonly SlotGrid _quickSlots;
+    private readonly VitalLevel _healthLevel;
+    private readonly VitalLevel _foodLevel;
 
     public BackpackPanel(Rectangle area, Hero hero, Backpack backpack)
     {
         _area = area;
         _hero = hero;
         _backpack = backpack;
+        _healthLevel = new VitalLevel(hero.Health);
+        _foodLevel = new VitalLevel(hero.Food);
         _storage = new SlotGrid(area.Location + new Point(Padding, StorageTop), Backpack.QuickSlotCount, Backpack.StorageSlotCount);
         _quickSlots = new SlotGrid(area.Location + new Point(Padding, QuickTop), 0, Backpack.QuickSlotCount);
+    }
+
+    /// <summary>Keeps up with the hero even while the backpack is closed, so it opens with the right bars.</summary>
+    public void UpdateVitals(float elapsed)
+    {
+        _healthLevel.Update(elapsed);
+        _foodLevel.Update(elapsed);
     }
 
     public void Update(float elapsed, Pointer pointer)
@@ -88,16 +99,16 @@ public class BackpackPanel
         var left = frame.Right + 8;
         var width = _area.Right - Padding - left;
 
-        DrawVital(painter, new Point(left, frame.Top + 6), width, Labels.Health, _hero.Health, Palette.Health);
-        DrawVital(painter, new Point(left, frame.Top + 34), width, Labels.Food, _hero.Food, Palette.Food);
+        DrawVital(painter, new Point(left, frame.Top + 6), width, Labels.Health, _hero.Health, _healthLevel, Palette.Health);
+        DrawVital(painter, new Point(left, frame.Top + 34), width, Labels.Food, _hero.Food, _foodLevel, Palette.Food);
     }
 
-    private static void DrawVital(Painter painter, Point position, int width, string name, Vital vital, Color color)
+    private static void DrawVital(Painter painter, Point position, int width, string name, Vital vital, VitalLevel level, Color color)
     {
         var value = $"{vital.Value}/{vital.Max}";
 
         painter.DrawText(name, position, Palette.Ink);
         painter.DrawText(value, position + new Point(width - painter.Measure(value), 0), Palette.Ink);
-        painter.DrawBar(position + new Point(0, 11), width, vital.Share, color);
+        painter.DrawBar(position + new Point(0, 11), width, level.Share, color);
     }
 }
