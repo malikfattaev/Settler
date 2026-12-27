@@ -15,9 +15,17 @@ public class Hud
     // Height of the shaded lower edge. Pictures are centred on the face above it.
     private const int ButtonThickness = 2;
 
-    private const int VitalHeight = 16;
-    private const int VitalBarWidth = 84;
-    private const int VitalBarGap = 3;
+
+    // Block with health and food, as tall as the panel with the quick slots.
+    private const int VitalsWidth = 134;
+    private const int VitalsPadding = 5;
+    private const int VitalHeight = 15;
+    private const int VitalBarLeft = 26;
+    private const int VitalBarWidth = 78;
+    private const int VitalValueLeft = 109;
+
+    // How fast the selection frame catches up with the selected slot.
+    private const float SelectionSpeed = 24f;
 
     // The name of a newly selected item stays for a while and fades. In seconds.
     private const float NameDuration = 1.6f;
@@ -29,9 +37,14 @@ public class Hud
     private readonly SlotGrid _quickSlots;
     private readonly Rectangle _backpackButton;
     private readonly Rectangle _bookButton;
+    private readonly Rectangle _vitalsPanel;
+    private readonly Glow _buttonGlow = new(2);
 
     private Item _namedItem;
     private float _nameTimeLeft;
+
+    // Between two slots while the frame is on its way.
+    private float _selection;
 
     public Hud(Point screenSize, Hero hero, Backpack backpack)
     {
@@ -45,7 +58,9 @@ public class Hud
         _quickSlots = new SlotGrid(_quickPanel.Location + new Point(PanelPadding), 0, Backpack.QuickSlotCount);
         _bookButton = new Rectangle(screenSize.X - Margin - ButtonSize, bottom - ButtonSize, ButtonSize, ButtonSize);
         _backpackButton = _bookButton with { X = _bookButton.X - ButtonGap - ButtonSize };
+        _vitalsPanel = new Rectangle(Margin, _quickPanel.Y, VitalsWidth, _quickPanel.Height);
         _namedItem = backpack.Selected?.Item;
+        _selection = backpack.SelectedQuickSlot;
     }
 
     public bool IsBackpackButtonPressed(Pointer pointer)
@@ -62,14 +77,18 @@ public class Hud
                 _backpack.SelectedQuickSlot = slot;
         }
 
-        _backpack.SelectedQuickSlot += pointer.WheelSteps;
+        // One slot at a time, however hard the wheel is spun.
+        _backpack.SelectedQuickSlot += Math.Sign(pointer.WheelSteps);
 
         if (pointer.IsLeftPressed && _quickSlots.GetSlotAt(pointer.Position) is { } clicked)
             _backpack.SelectedQuickSlot = clicked;
     }
 
-    public void Update(float elapsed)
+    public void Update(float elapsed, Point pointer)
     {
+        _quickSlots.Update(elapsed, pointer);
+        _buttonGlow.Update(elapsed, _backpackButton.Contains(pointer) ? 0 : _bookButton.Contains(pointer) ? 1 : null);
+        _selection = MathHelper.Lerp(_backpack.SelectedQuickSlot, _selection, MathF.Exp(-SelectionSpeed * elapsed));
         _nameTimeLeft = MathF.Max(0f, _nameTimeLeft - elapsed);
 
         var item = _backpack.Selected?.Item;
@@ -81,38 +100,37 @@ public class Hud
         _nameTimeLeft = NameDuration;
     }
 
-    public void Draw(Painter painter, Pointer pointer, bool isBackpackOpen)
+    /// <param name="backpackVisibility">How far the backpack has opened, from 0 to 1.</param>
+    public void Draw(Painter painter, float backpackVisibility)
     {
-        DrawVital(painter, 1, Icon.Heart, _hero.Health, Palette.Health);
-        DrawVital(painter, 0, Icon.Food, _hero.Food, Palette.Food);
+        painter.DrawPanel(_vitalsPanel);
+        DrawVital(painter, 0, Icon.Heart, _hero.Health, Palette.Health);
+        DrawVital(painter, 1, Icon.Food, _hero.Food, Palette.Food);
 
-        DrawButton(painter, pointer, _backpackButton, Icon.Backpack, isBackpackOpen);
-        DrawButton(painter, pointer, _bookButton, Icon.Book, false);
+        DrawButton(painter, _backpackButton, Icon.Backpack, _buttonGlow[0], backpackVisibility);
+        DrawButton(painter, _bookButton, Icon.Book, _buttonGlow[1], 0f);
 
         // The open backpack shows the quick slots itself.
-        if (isBackpackOpen)
-            return;
-
+        painter.Opacity = 1f - backpackVisibility;
         painter.DrawPanel(_quickPanel);
-        _quickSlots.Draw(painter, _backpack, pointer.Position);
+        _quickSlots.Draw(painter, _backpack, _selection);
         DrawItemName(painter);
+        painter.Opacity = 1f;
     }
 
-    private static void DrawButton(Painter painter, Pointer pointer, Rectangle area, Icon icon, bool isActive)
+    private static void DrawButton(Painter painter, Rectangle area, Icon icon, float glow, float activity)
     {
-        var look = isActive ? ButtonLook.Active : area.Contains(pointer.Position) ? ButtonLook.Hovered : ButtonLook.Normal;
-
-        painter.DrawButton(area, look);
+        painter.DrawButton(area, glow, activity);
         painter.DrawIcon(icon, area.Location + new Point((ButtonSize - Painter.IconSize) / 2) - new Point(0, ButtonThickness / 2));
     }
 
-    /// <param name="row">Counted from the bottom of the screen.</param>
     private void DrawVital(Painter painter, int row, Icon icon, Vital vital, Color color)
     {
-        var top = _quickPanel.Bottom - (row + 1) * VitalHeight;
+        var corner = _vitalsPanel.Location + new Point(0, VitalsPadding + row * VitalHeight);
 
-        painter.DrawIcon(icon, new Point(Margin, top + (VitalHeight - Painter.IconSize) / 2));
-        painter.DrawBar(new Point(Margin + Painter.IconSize + VitalBarGap, top + (VitalHeight - Painter.BarHeight) / 2), VitalBarWidth, vital.Share, color);
+        painter.DrawIcon(icon, corner + new Point(VitalsPadding, (VitalHeight - Painter.IconSize) / 2));
+        painter.DrawBar(corner + new Point(VitalBarLeft, (VitalHeight - Painter.BarHeight) / 2), VitalBarWidth, vital.Share, color);
+        painter.DrawText(vital.Value.ToString(), corner + new Point(VitalValueLeft, (VitalHeight - painter.LineHeight) / 2), Palette.Ink);
     }
 
     private void DrawItemName(Painter painter)

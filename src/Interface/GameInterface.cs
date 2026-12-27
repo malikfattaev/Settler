@@ -40,6 +40,8 @@ public class GameInterface
 
         _scale = Math.Max(1, (int)MathF.Round(screenSize.Y / BaseHeight));
 
+        _painter.Scale = _scale;
+
         var size = screenSize / new Point(_scale);
 
         _hud = new Hud(size, _hero, _backpack);
@@ -61,21 +63,21 @@ public class GameInterface
             _hud.UpdateSelection(_pointer);
 
         _backpackWindow.Update(elapsed, _pointer);
-        _hud.Update(elapsed);
+        _hud.Update(elapsed, _pointer.Position);
     }
 
     public void Draw()
     {
         Begin(Vector2.Zero);
         _backpackWindow.DrawShade(_painter);
-        _hud.Draw(_painter, _pointer, IsBackpackOpen);
+        _hud.Draw(_painter, _backpackWindow.Visibility);
         _spriteBatch.End();
 
-        Begin(_backpackWindow.Slide);
-        _backpackWindow.Draw(_painter, _pointer.Position);
+        Begin(_painter.Snap(_backpackWindow.Slide));
+        _backpackWindow.Draw(_painter);
         _spriteBatch.End();
 
-        Begin(Vector2.Zero);
+        Begin(_pointer.Remainder);
         _backpackWindow.DrawAtPointer(_painter, _pointer.Position);
         _spriteBatch.End();
     }

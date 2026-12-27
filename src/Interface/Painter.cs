@@ -43,10 +43,19 @@ public class Painter
 
     public SpriteBatch SpriteBatch { get; }
 
+    /// <summary>Screen pixels in a pixel of the interface.</summary>
+    public int Scale { get; set; } = 1;
+
     /// <summary>Applied to everything drawn, from 0 to 1.</summary>
     public float Opacity { get; set; } = 1f;
 
     public int LineHeight => _font.LineHeight;
+
+    /// <summary>Moves a position to the nearest screen pixel. Between pixels a moving picture would shimmer.</summary>
+    public Vector2 Snap(Vector2 position)
+    {
+        return Vector2.Round(position * Scale) / Scale;
+    }
 
     public int Measure(string text)
     {
@@ -68,9 +77,13 @@ public class Painter
         _plaque.Draw(SpriteBatch, area, Color.White * Opacity);
     }
 
-    public void DrawButton(Rectangle area, ButtonLook look)
+    /// <param name="glow">How much the button is lit by the pointer, from 0 to 1.</param>
+    /// <param name="activity">How far the button has turned into an active one, from 0 to 1.</param>
+    public void DrawButton(Rectangle area, float glow, float activity)
     {
-        _button.Draw(SpriteBatch, area, Color.White * Opacity, (int)look);
+        _button.Draw(SpriteBatch, area, Color.White * Opacity, (int)ButtonLook.Normal);
+        _button.Draw(SpriteBatch, area, Color.White * (Opacity * glow), (int)ButtonLook.Hovered);
+        _button.Draw(SpriteBatch, area, Color.White * (Opacity * activity), (int)ButtonLook.Active);
     }
 
     public void DrawBar(Point position, int width, float share, Color color)
@@ -84,20 +97,21 @@ public class Painter
         SpriteBatch.Draw(_barFilling, filled, source, color * Opacity);
     }
 
-    public void DrawSlot(Point position, bool isHovered)
+    /// <param name="glow">How much the slot is lit by the pointer, from 0 to 1.</param>
+    public void DrawSlot(Point position, float glow)
     {
         var size = new Point(_slot.Height);
-        var source = new Rectangle(new Point(isHovered ? 1 : 0, 0) * size, size);
 
-        SpriteBatch.Draw(_slot, position.ToVector2(), source, Color.White * Opacity);
+        SpriteBatch.Draw(_slot, position.ToVector2(), new Rectangle(Point.Zero, size), Color.White * Opacity);
+        SpriteBatch.Draw(_slot, position.ToVector2(), new Rectangle(new Point(size.X, 0), size), Color.White * (Opacity * glow));
     }
 
     /// <summary>Highlights the slot at the given position.</summary>
-    public void DrawSelection(Point slotPosition)
+    public void DrawSelection(Vector2 slotPosition)
     {
         var overhang = (_selection.Height - _slot.Height) / 2;
 
-        SpriteBatch.Draw(_selection, (slotPosition - new Point(overhang)).ToVector2(), Color.White * Opacity);
+        SpriteBatch.Draw(_selection, Snap(slotPosition - new Vector2(overhang)), Color.White * Opacity);
     }
 
     public void DrawIcon(Icon icon, Point position, float opacity = 1f)

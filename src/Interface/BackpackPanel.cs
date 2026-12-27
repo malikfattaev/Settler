@@ -32,8 +32,11 @@ public class BackpackPanel
         _quickSlots = new SlotGrid(area.Location + new Point(Padding, QuickTop), 0, Backpack.QuickSlotCount);
     }
 
-    public void Update(Pointer pointer)
+    public void Update(float elapsed, Pointer pointer)
     {
+        _storage.Update(elapsed, pointer.Position);
+        _quickSlots.Update(elapsed, pointer.Position);
+
         if (GetSlotAt(pointer.Position) is not { } slot)
             return;
 
@@ -45,15 +48,15 @@ public class BackpackPanel
             _backpack.MoveHeld(slot);
     }
 
-    public void Draw(Painter painter, Point pointer)
+    public void Draw(Painter painter)
     {
         painter.DrawPanel(_area);
         painter.DrawCentredText(Labels.Backpack, new Point(_area.Center.X, _area.Top + TitleTop), Palette.Ink);
 
         DrawHero(painter);
 
-        _storage.Draw(painter, _backpack, pointer);
-        _quickSlots.Draw(painter, _backpack, pointer);
+        _storage.Draw(painter, _backpack);
+        _quickSlots.Draw(painter, _backpack, _backpack.SelectedQuickSlot);
     }
 
     /// <summary>Item under the pointer.</summary>

@@ -11,7 +11,7 @@ public class BackpackWindow
     private const int Gap = 6;
 
     // Seconds it takes to appear, and how far it slides on the way.
-    private const float OpeningDuration = 0.16f;
+    private const float OpeningDuration = 0.2f;
     private const float SlideDistance = 14f;
 
     private const float ShadeOpacity = 0.3f;
@@ -38,8 +38,11 @@ public class BackpackWindow
 
     public bool IsOpen { get; private set; }
 
+    /// <summary>How visible the window is, from 0 when closed to 1 when fully open.</summary>
+    public float Visibility => MathHelper.SmoothStep(0f, 1f, _openness);
+
     /// <summary>How far the window has slid from its place.</summary>
-    public Vector2 Slide => new(0f, (1f - Ease(_openness)) * SlideDistance);
+    public Vector2 Slide => new(0f, (1f - Visibility) * SlideDistance);
 
     public void Open()
     {
@@ -61,22 +64,22 @@ public class BackpackWindow
             return;
 
         _craftingPanel.Update(elapsed, pointer);
-        _backpackPanel.Update(pointer);
+        _backpackPanel.Update(elapsed, pointer);
     }
 
     public void DrawShade(Painter painter)
     {
-        painter.DrawFill(_screen, Palette.Ink * (ShadeOpacity * Ease(_openness)));
+        painter.DrawFill(_screen, Palette.Ink * (ShadeOpacity * Visibility));
     }
 
-    public void Draw(Painter painter, Point pointer)
+    public void Draw(Painter painter)
     {
         if (_openness == 0f)
             return;
 
-        painter.Opacity = Ease(_openness);
-        _craftingPanel.Draw(painter, pointer);
-        _backpackPanel.Draw(painter, pointer);
+        painter.Opacity = Visibility;
+        _craftingPanel.Draw(painter);
+        _backpackPanel.Draw(painter);
         painter.Opacity = 1f;
     }
 
@@ -90,11 +93,6 @@ public class BackpackWindow
             painter.DrawStack(held, pointer - new Point(SlotGrid.SlotSize / 2));
         else if ((_backpackPanel.GetItemAt(pointer)?.Name ?? _craftingPanel.GetHintAt(pointer)) is { } hint)
             DrawHint(painter, hint, pointer);
-    }
-
-    private static float Ease(float progress)
-    {
-        return MathHelper.SmoothStep(0f, 1f, progress);
     }
 
     private void DrawHint(Painter painter, string hint, Point pointer)

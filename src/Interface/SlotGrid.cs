@@ -4,7 +4,7 @@ using Settler.Items;
 namespace Settler.Interface;
 
 /// <summary>A block of backpack slots on the screen.</summary>
-public readonly record struct SlotGrid(Point Origin, int FirstSlot, int SlotCount)
+public class SlotGrid(Point origin, int firstSlot, int slotCount)
 {
     public const int SlotSize = 26;
     public const int Columns = Backpack.QuickSlotCount;
@@ -12,10 +12,12 @@ public readonly record struct SlotGrid(Point Origin, int FirstSlot, int SlotCoun
 
     private const int Gap = 2;
 
+    private readonly Glow _glow = new(slotCount);
+
     /// <summary>Slot under the given point of the screen.</summary>
     public int? GetSlotAt(Point point)
     {
-        for (var slot = FirstSlot; slot < FirstSlot + SlotCount; slot++)
+        for (var slot = firstSlot; slot < firstSlot + slotCount; slot++)
         {
             if (new Rectangle(GetPosition(slot), new Point(SlotSize)).Contains(point))
                 return slot;
@@ -24,18 +26,22 @@ public readonly record struct SlotGrid(Point Origin, int FirstSlot, int SlotCoun
         return null;
     }
 
-    public void Draw(Painter painter, Backpack backpack, Point pointer)
+    public void Update(float elapsed, Point pointer)
     {
-        var hovered = GetSlotAt(pointer);
+        _glow.Update(elapsed, GetSlotAt(pointer) - firstSlot);
+    }
 
-        for (var slot = FirstSlot; slot < FirstSlot + SlotCount; slot++)
-            painter.DrawSlot(GetPosition(slot), slot == hovered);
+    /// <param name="selection">Slot with the selection frame. A fraction puts the frame between two slots.</param>
+    public void Draw(Painter painter, Backpack backpack, float? selection = null)
+    {
+        for (var slot = firstSlot; slot < firstSlot + slotCount; slot++)
+            painter.DrawSlot(GetPosition(slot), _glow[slot - firstSlot]);
 
-        // The highlight overlaps the neighbours, so it goes over all the slots but under the items.
-        if (backpack.SelectedQuickSlot >= FirstSlot && backpack.SelectedQuickSlot < FirstSlot + SlotCount)
-            painter.DrawSelection(GetPosition(backpack.SelectedQuickSlot));
+        // The frame overlaps the neighbours, so it goes over all the slots but under the items.
+        if (selection is { } selected)
+            painter.DrawSelection(origin.ToVector2() + new Vector2(selected * (SlotSize + Gap), 0f));
 
-        for (var slot = FirstSlot; slot < FirstSlot + SlotCount; slot++)
+        for (var slot = firstSlot; slot < firstSlot + slotCount; slot++)
         {
             if (backpack[slot] is { } stack)
                 painter.DrawStack(stack, GetPosition(slot));
@@ -44,8 +50,8 @@ public readonly record struct SlotGrid(Point Origin, int FirstSlot, int SlotCoun
 
     private Point GetPosition(int slot)
     {
-        var index = slot - FirstSlot;
+        var index = slot - firstSlot;
 
-        return Origin + new Point(index % Columns, index / Columns) * new Point(SlotSize + Gap);
+        return origin + new Point(index % Columns, index / Columns) * new Point(SlotSize + Gap);
     }
 }
