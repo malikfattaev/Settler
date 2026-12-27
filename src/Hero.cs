@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -47,6 +48,7 @@ public class Hero
     private readonly Animation _crouchIdle;
     private readonly Animation _crouchWalk;
     private readonly Animation _crouchDown;
+    private readonly Performer _performer;
 
     private Animation _animation;
     private float _progress;
@@ -60,12 +62,14 @@ public class Hero
 
     public Hero(ContentManager content, Vector2 position)
     {
-        _idle = new Animation(content.Load<Texture2D>("Hero/Idle"), FrameSize, IdleFrameDuration);
-        _walk = new Animation(content.Load<Texture2D>("Hero/Walk"), FrameSize, WalkStep);
-        _run = new Animation(content.Load<Texture2D>("Hero/Run"), FrameSize, RunStep);
-        _crouchIdle = new Animation(content.Load<Texture2D>("Hero/CrouchIdle"), FrameSize, IdleFrameDuration);
-        _crouchWalk = new Animation(content.Load<Texture2D>("Hero/CrouchWalk"), FrameSize, CrouchStep);
-        _crouchDown = new Animation(content.Load<Texture2D>("Hero/CrouchDown"), FrameSize, CrouchDuration);
+        _idle = new Animation(content.Load<Texture2D>("Hero/Idle"), FrameSize, FeetOrigin, IdleFrameDuration);
+        _walk = new Animation(content.Load<Texture2D>("Hero/Walk"), FrameSize, FeetOrigin, WalkStep);
+        _run = new Animation(content.Load<Texture2D>("Hero/Run"), FrameSize, FeetOrigin, RunStep);
+        _crouchIdle = new Animation(content.Load<Texture2D>("Hero/CrouchIdle"), FrameSize, FeetOrigin, IdleFrameDuration);
+        _crouchWalk = new Animation(content.Load<Texture2D>("Hero/CrouchWalk"), FrameSize, FeetOrigin, CrouchStep);
+        _crouchDown = new Animation(content.Load<Texture2D>("Hero/CrouchDown"), FrameSize, FeetOrigin, CrouchDuration);
+
+        _performer = new Performer(content);
 
         _animation = _idle;
         _position = position;
@@ -75,6 +79,15 @@ public class Hero
     public Vector2 Feet => _position;
 
     public Vector2 Center => _position + FeetToCenter;
+
+    public Vector2 HeadTop => Center - new Vector2(0f, BodySize.Y / 2f);
+
+    public Direction Direction => _direction;
+
+    public bool IsRunning { get; private set; }
+
+    /// <summary>Whether the hands are free to start something.</summary>
+    public bool IsReady => _performer.IsReady;
 
     public Vital Health { get; } = new(100);
 
@@ -95,28 +108,39 @@ public class Hero
         return Oval.Overlaps(_position, Footprint, area);
     }
 
+    /// <summary>Turns the hero and starts the motion.</summary>
+    /// <param name="effect">Called when the motion reaches its effect frame.</param>
+    public void Perform(Motion motion, Direction direction, Action effect)
+    {
+        _direction = direction;
+        _performer.Start(motion, effect);
+    }
+
     public void Update(float elapsed, Forest forest)
     {
+        _performer.Update(elapsed);
+
         var movement = ReadMovement();
-        var isMoving = movement != Vector2.Zero;
-        var isRunning = isMoving && (PhysicalKeyboard.IsKeyDown(Key.LeftShift) || PhysicalKeyboard.IsKeyDown(Key.RightShift));
-        var isCrouching = !isRunning && PhysicalKeyboard.IsKeyDown(Key.C);
+        var isMoving = movement != Vector2.Zero && _performer.TryLeave();
+
+        IsRunning = isMoving && Food.Value > 0 && (PhysicalKeyboard.IsKeyDown(Key.LeftShift) || PhysicalKeyboard.IsKeyDown(Key.RightShift));
+        var isCrouching = !IsRunning && !_performer.IsActive && PhysicalKeyboard.IsKeyDown(Key.C);
 
         UpdateCrouchDepth(elapsed, isCrouching);
 
-        var speed = isRunning ? RunSpeed : isCrouching ? CrouchSpeed : WalkSpeed;
+        var speed = IsRunning ? RunSpeed : isCrouching ? CrouchSpeed : WalkSpeed;
         var targetVelocity = isMoving ? Vector2.Normalize(movement) * speed : Vector2.Zero;
 
         _velocity = Approach(_velocity, targetVelocity, Acceleration * elapsed);
         Move(elapsed, forest);
 
         if (isMoving)
-            Turn(GetDirection(movement), elapsed);
+            Turn(Directions.Along(movement), elapsed);
 
         if (Speed < MinStrideSpeed)
             Play(isCrouching ? _crouchIdle : _idle);
         else if (isMoving)
-            Play(isRunning ? _run : isCrouching ? _crouchWalk : _walk);
+            Play(IsRunning ? _run : isCrouching ? _crouchWalk : _walk);
 
         if (!isMoving && _velocity == Vector2.Zero)
         {
@@ -142,10 +166,10 @@ public class Hero
         Draw(spriteBatch, _position, _direction, Color.White * (cover * ThroughLeavesOpacity), 1f);
     }
 
-    /// <summary>Draws the hero facing the player, in the same pose as in the world.</summary>
+    /// <summary>Draws the hero facing the player, standing or moving as in the world.</summary>
     public void DrawPortrait(SpriteBatch spriteBatch, Vector2 feet, Color color)
     {
-        Draw(spriteBatch, feet, Direction.Down, color, 0f);
+        DrawBody(spriteBatch, feet, Direction.Down, color, 0f);
     }
 
     public void DrawShadow(SpriteBatch spriteBatch)
@@ -155,11 +179,19 @@ public class Hero
 
     private void Draw(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
     {
+        if (_performer.IsActive)
+            _performer.Draw(spriteBatch, position, direction, color, layerDepth);
+        else
+            DrawBody(spriteBatch, position, direction, color, layerDepth);
+    }
+
+    private void DrawBody(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
+    {
         var isChangingPose = _crouchDepth is > 0f and < 1f;
         var animation = isChangingPose ? _crouchDown : _animation;
         var progress = isChangingPose ? _crouchDepth : _progress;
 
-        animation.Draw(spriteBatch, position, FeetOrigin, direction, progress, color, layerDepth);
+        animation.Draw(spriteBatch, position, direction, progress, color, layerDepth);
     }
 
     private void Move(float elapsed, Forest forest)
@@ -241,20 +273,5 @@ public class Hero
     private static bool IsDiagonal(Direction direction)
     {
         return direction is Direction.DownLeft or Direction.DownRight or Direction.UpLeft or Direction.UpRight;
-    }
-
-    private static Direction GetDirection(Vector2 movement)
-    {
-        return (movement.X, movement.Y) switch
-        {
-            (< 0f, < 0f) => Direction.UpLeft,
-            (> 0f, < 0f) => Direction.UpRight,
-            (< 0f, > 0f) => Direction.DownLeft,
-            (> 0f, > 0f) => Direction.DownRight,
-            (< 0f, _) => Direction.Left,
-            (> 0f, _) => Direction.Right,
-            (_, < 0f) => Direction.Up,
-            _ => Direction.Down
-        };
     }
 }
