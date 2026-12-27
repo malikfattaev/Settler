@@ -8,6 +8,9 @@ public class Shadows
 {
     private const float Opacity = 0.2f;
 
+    // Shade is soft, so a smaller picture is enough and saves a lot of drawing.
+    private const int Downscaling = 2;
+
     // Shadow length relative to the height of the object, along each axis.
     private const float LengthX = 0.45f;
     private const float LengthY = 0.4f;
@@ -22,14 +25,12 @@ public class Shadows
     };
 
     private readonly GraphicsDevice _graphicsDevice;
-    private readonly RenderTarget2D _target;
+
+    private RenderTarget2D _target;
 
     public Shadows(GraphicsDevice graphicsDevice)
     {
-        var size = graphicsDevice.Viewport.Bounds.Size;
-
         _graphicsDevice = graphicsDevice;
-        _target = new RenderTarget2D(graphicsDevice, size.X, size.Y);
     }
 
     /// <summary>Lays upright objects down on the ground, away from the sun.</summary>
@@ -47,6 +48,15 @@ public class Shadows
         return new Vector2(ground.X + y * LengthX, y);
     }
 
+    /// <summary>Converts screen coordinates to coordinates of the collected picture.</summary>
+    public Matrix Transform { get; } = Matrix.CreateScale(1f / Downscaling, 1f / Downscaling, 1f);
+
+    public void FitToScreen(Point screenSize)
+    {
+        _target?.Dispose();
+        _target = new RenderTarget2D(_graphicsDevice, screenSize.X / Downscaling, screenSize.Y / Downscaling);
+    }
+
     public void Begin()
     {
         _graphicsDevice.SetRenderTarget(_target);
@@ -55,6 +65,6 @@ public class Shadows
 
     public void Draw(SpriteBatch spriteBatch)
     {
-        spriteBatch.Draw(_target, Vector2.Zero, Color.White * Opacity);
+        spriteBatch.Draw(_target, Vector2.Zero, null, Color.White * Opacity, 0f, Vector2.Zero, Downscaling, SpriteEffects.None, 0f);
     }
 }

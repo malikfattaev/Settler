@@ -8,23 +8,27 @@ namespace Settler;
 /// </summary>
 public class Canvas
 {
+    // At this ratio a linear sampler averages exactly the canvas pixels that fall into a screen pixel.
     private const int Supersampling = 2;
 
     private readonly GraphicsDevice _graphicsDevice;
-    private readonly RenderTarget2D _target;
+    private RenderTarget2D _target;
 
     public Canvas(GraphicsDevice graphicsDevice)
     {
-        var size = graphicsDevice.Viewport.Bounds.Size * new Point(Supersampling);
-
         _graphicsDevice = graphicsDevice;
-
-        // Mipmaps average every block of canvas pixels into a single screen pixel.
-        _target = new RenderTarget2D(graphicsDevice, size.X, size.Y, mipMap: true, SurfaceFormat.Color, DepthFormat.None);
     }
 
     /// <summary>Converts screen coordinates to canvas coordinates.</summary>
     public Matrix Transform { get; } = Matrix.CreateScale(Supersampling, Supersampling, 1f);
+
+    public void FitToScreen(Point screenSize)
+    {
+        var size = screenSize * new Point(Supersampling);
+
+        _target?.Dispose();
+        _target = new RenderTarget2D(_graphicsDevice, size.X, size.Y);
+    }
 
     public void Begin()
     {

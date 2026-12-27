@@ -8,9 +8,6 @@ namespace Settler;
 
 public class SettlerGame : Game
 {
-    private const int WindowWidth = 1280;
-    private const int WindowHeight = 720;
-
     private GraphicsDeviceManager _graphics;
     private SpriteBatch _spriteBatch;
     private Canvas _canvas;
@@ -22,13 +19,20 @@ public class SettlerGame : Game
     private Sunlight _sunlight;
     private Camera _camera;
     private GameInterface _interface;
+    private Point _screenSize;
 
     public SettlerGame()
     {
+        var display = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+
         _graphics = new GraphicsDeviceManager(this)
         {
-            PreferredBackBufferWidth = WindowWidth,
-            PreferredBackBufferHeight = WindowHeight
+            PreferredBackBufferWidth = display.Width,
+            PreferredBackBufferHeight = display.Height,
+            IsFullScreen = true,
+
+            // Keeps the resolution of the display, so switching to other programs is instant.
+            HardwareModeSwitch = false
         };
         Content.RootDirectory = "Assets";
         IsMouseVisible = true;
@@ -47,13 +51,19 @@ public class SettlerGame : Game
         _hero = new Hero(Content, Vector2.Zero);
         _shadows = new Shadows(GraphicsDevice);
         _sunlight = new Sunlight(Content);
-        _camera = new Camera(GraphicsDevice.Viewport.Bounds.Size, _hero.Center);
+        _camera = new Camera(_hero.Center);
         _interface = new GameInterface(Content, _spriteBatch, _hero, CreateBackpack());
+
+        FitToScreen();
     }
 
     protected override void Update(GameTime gameTime)
     {
         var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+
+        // The system can resize the window at any moment, for example to make room for the camera notch.
+        if (GraphicsDevice.Viewport.Bounds.Size != _screenSize)
+            FitToScreen();
 
         // With the backpack open the key only closes it.
         var isEscapePressed = !_interface.IsBackpackOpen && PhysicalKeyboard.IsKeyPressed(Key.Escape);
@@ -106,6 +116,16 @@ public class SettlerGame : Game
         base.Draw(gameTime);
     }
 
+    private void FitToScreen()
+    {
+        _screenSize = GraphicsDevice.Viewport.Bounds.Size;
+
+        _canvas.FitToScreen(_screenSize);
+        _shadows.FitToScreen(_screenSize);
+        _camera.FitToScreen(_screenSize);
+        _interface.FitToScreen(_screenSize);
+    }
+
     private static Backpack CreateBackpack()
     {
         var backpack = new Backpack();
@@ -118,12 +138,14 @@ public class SettlerGame : Game
 
     private void DrawShadows(Rectangle visibleArea)
     {
+        var transform = _camera.Transform * _shadows.Transform;
+
         _shadows.Begin();
 
         _spriteBatch.Begin(
             samplerState: SamplerState.PointClamp,
             rasterizerState: RasterizerState.CullNone,
-            transformMatrix: Shadows.Projection * _camera.Transform);
+            transformMatrix: Shadows.Projection * transform);
         _forest.DrawShadows(_spriteBatch, visibleArea);
         _hero.DrawShadow(_spriteBatch);
         _spriteBatch.End();
@@ -132,7 +154,7 @@ public class SettlerGame : Game
         _spriteBatch.Begin(
             blendState: Shadows.Erase,
             samplerState: SamplerState.PointClamp,
-            transformMatrix: _camera.Transform);
+            transformMatrix: transform);
         _forest.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
     }

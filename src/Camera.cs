@@ -6,25 +6,26 @@ namespace Settler;
 /// <summary>Follows a target like a critically damped spring: eases in, catches up and settles without overshoot.</summary>
 public class Camera
 {
-    private const float Zoom = 1.5f;
+    // Height of the visible part of the world, the same on every screen.
+    private const float ViewHeight = 480f;
 
     // Higher values make the camera catch up faster.
     private const float FollowSpeed = 9f;
 
-    private readonly Vector2 _viewSize;
+    private Vector2 _viewSize;
+    private float _zoom;
 
     private Vector2 _position;
     private Vector2 _velocity;
 
-    public Camera(Point viewportSize, Vector2 position)
+    public Camera(Vector2 position)
     {
-        _viewSize = viewportSize.ToVector2() / Zoom;
         _position = position;
     }
 
     private Vector2 TopLeft => _position - _viewSize / 2;
 
-    public Matrix Transform => Matrix.CreateTranslation(new Vector3(-TopLeft, 0f)) * Matrix.CreateScale(Zoom, Zoom, 1f);
+    public Matrix Transform => Matrix.CreateTranslation(new Vector3(-TopLeft, 0f)) * Matrix.CreateScale(_zoom, _zoom, 1f);
 
     /// <summary>Part of the world on screen, expanded to whole pixels.</summary>
     public Rectangle VisibleArea
@@ -36,6 +37,12 @@ public class Camera
 
             return new Rectangle(min, max - min);
         }
+    }
+
+    public void FitToScreen(Point screenSize)
+    {
+        _zoom = screenSize.Y / ViewHeight;
+        _viewSize = screenSize.ToVector2() / _zoom;
     }
 
     public void Follow(Vector2 target, float elapsed)
