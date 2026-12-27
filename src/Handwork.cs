@@ -39,6 +39,9 @@ public class Handwork(
     /// <summary>The nearest thing that can be picked with bare hands.</summary>
     public Prop? Gatherable { get; private set; }
 
+    /// <summary>Whether the item in the hands is used on tiles. For the rest a tile under the pointer means nothing.</summary>
+    public bool NeedsTile => backpack.Selected?.Item is { NeedsTile: true };
+
     /// <param name="pointer">Point of the world under the pointer, or nothing if the interface is under it.</param>
     /// <param name="isUsePressed">Whether the button that uses the item went down.</param>
     /// <param name="isUseDown">Whether the button is held.</param>
@@ -60,7 +63,7 @@ public class Handwork(
             Swing(item, pointer);
     }
 
-    /// <summary>Whether the item in the hands can be used on the given tile. Everything but the hoe is taken for something to place.</summary>
+    /// <summary>Whether the hoe can till the given tile, or anything else can be placed on it.</summary>
     public bool CanUseOn(Point tile)
     {
         var area = TileGrid.GetArea(tile);
