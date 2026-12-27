@@ -5,6 +5,6 @@ public class GameSettings
 {
     public bool IsTileHighlightOn { get; set; } = true;
 
-    /// <summary>Whether the cursor is shown over the world and not only over the interface.</summary>
-    public bool IsWorldCursorOn { get; set; } = true;
+    /// <summary>Whether the cursor is shown everywhere and not only in the backpack.</summary>
+    public bool IsCursorOn { get; set; } = true;
 }

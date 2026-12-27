@@ -40,8 +40,8 @@ public class GameInterface
     /// <summary>Where the pointer is on the screen, or nothing if the interface is under it.</summary>
     public Point? PointerOverWorld => IsBackpackOpen || _hud.Contains(_pointer.Position) ? null : _pointer.ScreenPosition;
 
-    /// <summary>Over the interface the cursor is always there, otherwise its buttons would be hard to hit.</summary>
-    public bool IsCursorVisible => _settings.IsWorldCursorOn || PointerOverWorld is null;
+    /// <summary>The open backpack always shows the cursor, that is where it can be turned back on.</summary>
+    public bool IsCursorVisible => _settings.IsCursorOn || IsBackpackOpen;
 
     /// <summary>Lays everything out for a screen of the given size.</summary>
     public void FitToScreen(Point screenSize)

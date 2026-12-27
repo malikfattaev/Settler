@@ -13,7 +13,7 @@ public static class Labels
     public const string NoRecipes = "Nothing here yet";
 
     public const string TileHighlight = "Tile highlight";
-    public const string WorldCursor = "Cursor in the world";
+    public const string Cursor = "Cursor";
     public const string On = "on";
     public const string Off = "off";
 

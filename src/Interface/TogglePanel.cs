@@ -22,7 +22,7 @@ public class TogglePanel
         _toggles =
         [
             new Toggle(Icon.Tile, Labels.TileHighlight, Key.G, () => settings.IsTileHighlightOn, isOn => settings.IsTileHighlightOn = isOn),
-            new Toggle(Icon.Cursor, Labels.WorldCursor, null, () => settings.IsWorldCursorOn, isOn => settings.IsWorldCursorOn = isOn)
+            new Toggle(Icon.Cursor, Labels.Cursor, null, () => settings.IsCursorOn, isOn => settings.IsCursorOn = isOn)
         ];
 
         var height = _toggles.Length * (SlotGrid.SlotSize + SlotGrid.Gap) - SlotGrid.Gap + Padding * 2;
