@@ -9,20 +9,20 @@ public static class ItemCatalog
     public static readonly Item Stone = new("Stone", 3);
     public static readonly Item Fibre = new("Grass", 4);
     public static readonly Item Rope = new("Rope", 5);
-    public static readonly Item Berries = new("Berries", 6);
-    public static readonly Item Axe = new("Axe", 7, StackSize: 1);
+    public static readonly Item Berries = new("Berries", 6, Use: Motion.EatBerries, Nutrition: 5);
+    public static readonly Item Axe = new("Axe", 7, StackSize: 1, Use: Motion.Chop, ChopPower: 1);
     public static readonly Item Pickaxe = new("Pickaxe", 8, StackSize: 1);
     public static readonly Item Torch = new("Torch", 9);
     public static readonly Item Campfire = new("Campfire", 10);
     public static readonly Item Chest = new("Chest", 11);
+    public static readonly Item Crowbar = new("Crowbar", 12, StackSize: 1, Use: Motion.Smash);
+    public static readonly Item CannedFood = new("Canned food", 13, Use: Motion.EatCan, Nutrition: 40);
 
     /// <summary>What the hero wakes up with.</summary>
     public static readonly ItemStack[] StarterKit =
     [
-        new(Log, 5),
-        new(Stick, 6),
-        new(Stone, 9),
-        new(Fibre, 8),
-        new(Berries, 4)
+        new(Axe, 1),
+        new(Crowbar, 1),
+        new(CannedFood, 3)
     ];
 }

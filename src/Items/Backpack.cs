@@ -32,6 +32,23 @@ public class Backpack
         return _slots.Sum(stack => stack?.Item == item ? stack.Value.Count : 0);
     }
 
+    public bool HasRoomFor(Item item)
+    {
+        return _slots.Any(slot => GetRoom(slot, item) > 0);
+    }
+
+    /// <summary>Takes one item away.</summary>
+    /// <returns>False if there is none.</returns>
+    public bool TryTake(Item item)
+    {
+        if (Count(item) == 0)
+            return false;
+
+        Remove(new ItemStack(item, 1));
+
+        return true;
+    }
+
     /// <summary>Puts the whole stack into the backpack, or nothing if there is not enough room.</summary>
     public bool TryAdd(ItemStack stack)
     {
