@@ -32,6 +32,11 @@ public class Hero
     private const float DiagonalHoldTime = 0.08f;
     private const float CrouchDuration = 0.14f;
 
+    private const float FallDuration = 0.7f;
+
+    // After a blow nobody can hurt the hero for a moment, so a crowd is not deadly at once. In seconds.
+    private const float ProtectionDuration = 0.6f;
+
     private const float ThroughLeavesOpacity = 0.5f;
 
     // How far down the body sinks in every frame of a step, repeated for the other foot.
@@ -43,6 +48,8 @@ public class Hero
 
     private static readonly Point FrameSize = new(64, 64);
     private static readonly Vector2 FeetOrigin = new(32, 58);
+    private static readonly Point FallFrameSize = new(96, 96);
+    private static readonly Vector2 FallFeetOrigin = new(48, 80);
     private static readonly Vector2 FeetToCenter = new(0, -25);
     private static readonly Point BodySize = new(20, 48);
 
@@ -60,7 +67,9 @@ public class Hero
     private readonly Animation _crouchDown;
     private readonly Animation _walkLegs;
     private readonly Animation _runLegs;
+    private readonly Animation _fall;
     private readonly Performer _performer;
+    private readonly Blush _blush = new();
 
     private Animation _animation;
     private float _progress;
@@ -71,6 +80,11 @@ public class Hero
 
     // From 0 when standing to 1 when fully crouched.
     private float _crouchDepth;
+
+    // From 0 when standing to 1 when lying on the ground.
+    private float _collapse;
+
+    private float _protectionTime;
 
     public Hero(ContentManager content, Vector2 position)
     {
@@ -84,7 +98,9 @@ public class Hero
         _walkLegs = new Animation(content.Load<Texture2D>("Hero/WalkLegs"), FrameSize, FeetOrigin, WalkStep);
         _runLegs = new Animation(content.Load<Texture2D>("Hero/RunLegs"), FrameSize, FeetOrigin, RunStep);
 
-        _performer = new Performer(content);
+        _fall = new Animation(content.Load<Texture2D>("Hero/Fall"), FallFrameSize, FallFeetOrigin, 1f);
+
+        _performer = new Performer(content, "Hero", Motion.OfHero);
 
         _animation = _idle;
         _position = position;
@@ -92,6 +108,9 @@ public class Hero
 
     /// <summary>Point where the hero touches the ground.</summary>
     public Vector2 Feet => _position;
+
+    /// <summary>Space the feet take on the ground.</summary>
+    public Oval Base => new(_position, Footprint);
 
     public Vector2 Center => _position + FeetToCenter;
 
@@ -105,25 +124,28 @@ public class Hero
     public bool IsMoving { get; private set; }
 
     /// <summary>Whether the hands are free to start something.</summary>
-    public bool IsReady => _performer.IsReady;
+    public bool IsReady => IsUp && _performer.IsReady;
+
+    public bool IsDead => Health.Value == 0;
 
     public Vital Health { get; } = new(100);
 
     public Vital Food { get; } = new(100);
 
-    /// <summary>Area the hero takes on screen.</summary>
-    public Rectangle Body => new(Center.ToPoint() - BodySize / new Point(2), BodySize);
-
-    /// <summary>Objects rooted above this line are behind the hero, the rest are in front.</summary>
-    public float Depth => _position.Y + BootReach;
+    public Silhouette Silhouette => new(new Rectangle(Center.ToPoint() - BodySize / new Point(2), BodySize), _position.Y + (_collapse > 0f ? Silhouette.LyingReach : BootReach));
 
     /// <summary>Current speed in pixels per second.</summary>
     public float Speed => _velocity.Length();
 
+    public Walker Walker => new(_position, Speed);
+
+    /// <summary>Whether the hero is alive and on their feet.</summary>
+    private bool IsUp => !IsDead && _collapse == 0f;
+
     /// <summary>Whether the hero's feet touch the given area of the ground.</summary>
     public bool StandsOn(Rectangle area)
     {
-        return new Oval(_position, Footprint).Overlaps(area);
+        return Base.Overlaps(area);
     }
 
     /// <summary>Turns the hero and starts the motion.</summary>
@@ -135,18 +157,48 @@ public class Hero
         _performer.Start(motion, effect, canMove);
     }
 
+    /// <param name="damage">Health it takes away.</param>
+    /// <param name="push">Speed the hero is thrown back with, in pixels per second.</param>
+    /// <returns>False if the hero can't be hurt right now.</returns>
+    public bool TryHurt(int damage, Vector2 push)
+    {
+        if (!IsUp || _protectionTime > 0f)
+            return false;
+
+        Health.Change(-damage);
+        _velocity += push;
+        _protectionTime = ProtectionDuration;
+        _blush.Start();
+
+        if (IsDead)
+            _performer.Stop();
+
+        return true;
+    }
+
+    /// <summary>Brings the dead hero back to life. The hero gets up from the ground in the given place.</summary>
+    public void WakeUp(Vector2 position)
+    {
+        _position = position;
+        _velocity = Vector2.Zero;
+        Health.Change(Health.Max);
+    }
+
     public void Update(float elapsed, Obstacles obstacles)
     {
         _performer.Update(elapsed);
+        _blush.Update(elapsed);
+        _protectionTime -= elapsed;
+        _collapse = MathHelper.Clamp(_collapse + (IsDead ? elapsed : -elapsed) / FallDuration, 0f, 1f);
 
-        var movement = ReadMovement();
+        var movement = IsUp ? ReadMovement() : Vector2.Zero;
         var isSwinging = _performer.CanMove && !_performer.IsReady;
         var isMoving = movement != Vector2.Zero && (isSwinging || _performer.TryLeave());
 
         IsMoving = movement != Vector2.Zero;
 
         IsRunning = isMoving && Food.Value > 0 && (PhysicalKeyboard.IsKeyDown(Key.LeftShift) || PhysicalKeyboard.IsKeyDown(Key.RightShift));
-        var isCrouching = !IsRunning && !_performer.IsActive && PhysicalKeyboard.IsKeyDown(Key.C);
+        var isCrouching = IsUp && !IsRunning && !_performer.IsActive && PhysicalKeyboard.IsKeyDown(Key.C);
 
         UpdateCrouchDepth(elapsed, isCrouching);
 
@@ -157,7 +209,7 @@ public class Hero
 
         var targetVelocity = isMoving ? Vector2.Normalize(movement) * speed : Vector2.Zero;
 
-        _velocity = Approach(_velocity, targetVelocity, Acceleration * elapsed);
+        _velocity = _velocity.Approach(targetVelocity, Acceleration * elapsed);
         Move(elapsed, obstacles);
 
         // The body stays turned to the blow, wherever the legs go.
@@ -185,14 +237,14 @@ public class Hero
 
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
-        Draw(spriteBatch, _position, _direction, Color.White, DepthOrder.At(new Vector2(_position.X, Depth), visibleArea));
+        Draw(spriteBatch, _position, _direction, _blush.Tint, DepthOrder.At(new Vector2(_position.X, Silhouette.Depth), visibleArea));
     }
 
     /// <summary>Shows the hero through the leaves above.</summary>
     /// <param name="cover">How much the hero is hidden, from 0 to 1.</param>
     public void DrawThroughLeaves(SpriteBatch spriteBatch, float cover)
     {
-        Draw(spriteBatch, _position, _direction, Color.White * (cover * ThroughLeavesOpacity), 1f);
+        Draw(spriteBatch, _position, _direction, _blush.Tint * (cover * ThroughLeavesOpacity), 1f);
     }
 
     /// <summary>Draws the hero facing the player, standing or moving as in the world.</summary>
@@ -208,7 +260,9 @@ public class Hero
 
     private void Draw(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
     {
-        if (_performer.CanMove && Speed >= MinStrideSpeed)
+        if (_collapse > 0f)
+            _fall.Draw(spriteBatch, position, direction, _collapse, color, layerDepth);
+        else if (_performer.CanMove && Speed >= MinStrideSpeed)
             DrawOnTheMove(spriteBatch, position, direction, color, layerDepth);
         else if (_performer.IsActive)
             _performer.Draw(spriteBatch, position, direction, color, layerDepth);
@@ -284,13 +338,6 @@ public class Hero
             movement.Y += 1;
 
         return movement;
-    }
-
-    private static Vector2 Approach(Vector2 current, Vector2 target, float maxChange)
-    {
-        var change = target - current;
-
-        return change.Length() <= maxChange ? target : current + Vector2.Normalize(change) * maxChange;
     }
 
     private void Play(Animation animation)

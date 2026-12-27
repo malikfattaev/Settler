@@ -5,6 +5,7 @@ namespace Settler.Interface;
 public static class Palette
 {
     public static readonly Color Ink = new(95, 70, 63);
+    public static readonly Color Night = new(38, 30, 46);
     public static readonly Color Muted = new(160, 128, 106);
     public static readonly Color Light = new(255, 250, 234);
     public static readonly Color RowHovered = new(232, 211, 166);

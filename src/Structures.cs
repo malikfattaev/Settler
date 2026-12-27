@@ -78,6 +78,11 @@ public class Structures(ContentManager content, Particles particles)
             .MinBy(structure => Vector2.Distance(structure.Middle, point));
     }
 
+    public Structure FindNearestFireplace(Vector2 point)
+    {
+        return _structures.Where(structure => structure.Flames is not null).MinBy(structure => Vector2.Distance(structure.Middle, point));
+    }
+
     /// <summary>Makes one thing a bit brighter than the rest.</summary>
     /// <param name="target">Nothing to leave them all as they are.</param>
     public void Highlight(Structure target)

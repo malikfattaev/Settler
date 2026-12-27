@@ -29,7 +29,7 @@ public class Forest
     // Low objects would drown in tall grass growing right in front of them.
     private const float GrassClearance = 14f;
 
-    // Trees fade to this opacity while their crowns hide the hero.
+    // Trees fade to this opacity while their crowns hide the hero or a danger.
     private const float FadedOpacity = 0.65f;
 
     // In opacity per second.
@@ -48,6 +48,9 @@ public class Forest
     // How far sprites and their shadows reach from the root.
     private static readonly Point ReachBefore = new(180, 110);
     private static readonly Point ReachAfter = new(70, 240);
+
+    // How far from the root things touch those who walk by.
+    private static readonly Point TouchDistance = new(50, 40);
 
     // How far the longest shadow reaches from the crown.
     private const int ShadowReach = 115;
@@ -88,15 +91,22 @@ public class Forest
         ScatterY
     }
 
-    /// <summary>How far the trees that hide the hero have faded, from 0 when nothing hides them to 1.</summary>
-    public float HeroCover => _fadedTrees.Values.Select(opacity => (1f - opacity) / (1f - FadedOpacity)).DefaultIfEmpty().Max();
-
-    public void Update(float elapsed, Hero hero)
+    /// <summary>How far the trees that hide somebody have faded, from 0 when nothing hides them to 1.</summary>
+    public float GetCover(Silhouette silhouette)
     {
-        var bushes = GetProps(new Rectangle(hero.Feet.ToPoint(), Point.Zero)).Where(prop => prop.Kind.CanSway);
+        return _fadedTrees
+            .Where(tree => GetProp(tree.Key) is { } prop && Hides(prop, silhouette))
+            .Select(tree => (1f - tree.Value) / (1f - FadedOpacity))
+            .DefaultIfEmpty()
+            .Max();
+    }
 
-        _sway.Update(elapsed, hero.Feet, hero.Speed, bushes.Select(prop => (prop.Cell, prop.Root)));
-        FadeCrowns(elapsed, hero.Body, hero.Depth);
+    /// <param name="walkers">Those who sway bushes on the way.</param>
+    /// <param name="shown">Those who have to be seen behind the crowns.</param>
+    public void Update(float elapsed, IReadOnlyCollection<Walker> walkers, IEnumerable<Silhouette> shown)
+    {
+        _sway.Update(elapsed, walkers, FindBushes);
+        FadeCrowns(elapsed, shown);
 
         foreach (var (cell, spring) in _shaken)
         {
@@ -163,7 +173,7 @@ public class Forest
     /// <summary>Space taken by solid objects around the point.</summary>
     public IEnumerable<Oval> GetSolids(Vector2 point)
     {
-        return GetProps(new Rectangle(point.ToPoint(), Point.Zero)).Where(prop => prop.Kind.IsSolid).Select(prop => prop.Base);
+        return GetPropsAround(point).Where(prop => prop.Kind.IsSolid).Select(prop => prop.Base);
     }
 
     /// <summary>Whether something grows or lies on the given area of the ground.</summary>
@@ -205,9 +215,15 @@ public class Forest
         return GetProps(new Rectangle(feet.ToPoint(), Point.Zero)).Where(prop => Aiming.GetGap(prop.Base, feet) <= reach);
     }
 
-    private static bool Hides(Prop prop, Rectangle body, float depth)
+    private IEnumerable<(Point Cell, Vector2 Root)> FindBushes(Vector2 feet)
     {
-        return prop.Front.Y > depth && prop.Kind.Covers(body, prop.Root);
+        return GetPropsAround(feet).Where(prop => prop.Kind.CanSway).Select(prop => (prop.Cell, prop.Root));
+    }
+
+    /// <summary>Whether the crown of the tree is in front of somebody.</summary>
+    private static bool Hides(Prop prop, Silhouette silhouette)
+    {
+        return prop.Front.Y > silhouette.Depth && prop.Kind.Covers(silhouette.Area, prop.Root);
     }
 
     private static float GetRandom(Point cell, Seed seed)
@@ -215,10 +231,12 @@ public class Forest
         return Noise.At(cell.X, cell.Y, (int)seed);
     }
 
-    /// <summary>Fades the trees whose crowns hide somebody standing at the given depth.</summary>
-    private void FadeCrowns(float elapsed, Rectangle body, float depth)
+    private void FadeCrowns(float elapsed, IEnumerable<Silhouette> shown)
     {
-        var hiding = GetProps(body).Where(prop => Hides(prop, body, depth)).Select(prop => prop.Cell).ToHashSet();
+        var hiding = shown
+            .SelectMany(silhouette => GetProps(silhouette.Area).Where(prop => Hides(prop, silhouette)))
+            .Select(prop => prop.Cell)
+            .ToHashSet();
 
         foreach (var cell in hiding)
             _fadedTrees.TryAdd(cell, 1f);
@@ -239,10 +257,20 @@ public class Forest
     /// <summary>Everything that stands in the area or reaches it with its crown or shadow.</summary>
     private IEnumerable<Prop> GetProps(Rectangle area)
     {
-        var min = (area.Location - ReachBefore).ToVector2() - MaxScatter;
-        var max = (area.Location + area.Size + ReachAfter).ToVector2() + MaxScatter;
-        var first = Vector2.Floor(min / CellSize.ToVector2()).ToPoint();
-        var last = Vector2.Floor(max / CellSize.ToVector2()).ToPoint();
+        return GetPropsBetween(area.Location - ReachBefore, area.Location + area.Size + ReachAfter);
+    }
+
+    /// <summary>Everything that somebody at the given point can touch.</summary>
+    private IEnumerable<Prop> GetPropsAround(Vector2 point)
+    {
+        return GetPropsBetween(point.ToPoint() - TouchDistance, point.ToPoint() + TouchDistance);
+    }
+
+    /// <summary>Everything rooted between the corners, and maybe some things around.</summary>
+    private IEnumerable<Prop> GetPropsBetween(Point topLeft, Point bottomRight)
+    {
+        var first = Vector2.Floor((topLeft.ToVector2() - MaxScatter) / CellSize.ToVector2()).ToPoint();
+        var last = Vector2.Floor((bottomRight.ToVector2() + MaxScatter) / CellSize.ToVector2()).ToPoint();
 
         for (var row = first.Y; row <= last.Y; row++)
         {

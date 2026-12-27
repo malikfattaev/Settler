@@ -1,6 +1,6 @@
 namespace Settler;
 
-/// <summary>Something the hero does with the hands.</summary>
+/// <summary>Something done with the hands.</summary>
 /// <param name="Sheet">Name of its sprite sheet.</param>
 /// <param name="FrameDuration">In seconds.</param>
 /// <param name="EffectFrame">Frame at which the tool hits, or the thing is picked or eaten.</param>
@@ -20,5 +20,8 @@ public record Motion(string Sheet, float FrameDuration, int EffectFrame, int Rea
     public static readonly Motion EatBerries = new("EatBerries", 1f / 14f, 18, 22, CanWalkAway: true);
     public static readonly Motion Gather = new("Gather", 1f / 18f, 3, 8);
 
-    public static readonly Motion[] All = [Chop, Smash, Mine, Till, EatCan, EatBerries, Gather];
+    public static readonly Motion Claw = new("Claw", 1f / 16f, 8, 15);
+
+    public static readonly Motion[] OfHero = [Chop, Smash, Mine, Till, EatCan, EatBerries, Gather];
+    public static readonly Motion[] OfZombie = [Claw];
 }

@@ -20,7 +20,11 @@ public class GameInterface
     private readonly GameSettings _settings;
     private readonly DayCycle _dayCycle;
     private readonly GameCursor _cursor;
+    private readonly DeathScreen _deathScreen;
     private readonly Prompt _prompt = new();
+
+    // In pixels of the interface.
+    private Point _size;
 
     // Screen pixels in a pixel of the interface. Always whole, so the picture stays sharp.
     private int _scale;
@@ -31,7 +35,7 @@ public class GameInterface
     // Whether the button was pressed over the world, not over a slot that the pointer has left since then.
     private bool _isHoldingWorld;
 
-    public GameInterface(ContentManager content, SpriteBatch spriteBatch, Hero hero, Backpack backpack, GameSettings settings, DayCycle dayCycle)
+    public GameInterface(ContentManager content, SpriteBatch spriteBatch, Hero hero, Backpack backpack, GameSettings settings, DayCycle dayCycle, Revival revival)
     {
         _spriteBatch = spriteBatch;
         _painter = new Painter(content, spriteBatch);
@@ -39,6 +43,7 @@ public class GameInterface
         _backpack = backpack;
         _settings = settings;
         _dayCycle = dayCycle;
+        _deathScreen = new DeathScreen(revival);
         _cursor = new GameCursor(content.Load<Texture2D>("Interface/Cursor"));
     }
 
@@ -67,11 +72,11 @@ public class GameInterface
 
         _painter.Scale = _scale;
 
-        var size = screenSize / new Point(_scale);
+        _size = screenSize / new Point(_scale);
 
-        _hud = new Hud(size, _hero, _backpack);
+        _hud = new Hud(_size, _hero, _backpack);
         _clock = new ClockPanel(new Point(Hud.Margin), _dayCycle);
-        _backpackWindow = new BackpackWindow(size, _hero, _backpack, _settings);
+        _backpackWindow = new BackpackWindow(_size, _hero, _backpack, _settings);
         _cursor.FitToScreen(_scale);
 
         if (wasBackpackOpen)
@@ -82,9 +87,9 @@ public class GameInterface
     {
         _pointer.Update(_scale);
 
-        if (IsBackpackOpen && PhysicalKeyboard.IsKeyPressed(Key.Escape))
+        if (IsBackpackOpen && (_hero.IsDead || PhysicalKeyboard.IsKeyPressed(Key.Escape)))
             _backpackWindow.Close();
-        else if (PhysicalKeyboard.IsKeyPressed(Key.E) || _hud.IsBackpackButtonPressed(_pointer))
+        else if (!_hero.IsDead && (PhysicalKeyboard.IsKeyPressed(Key.E) || _hud.IsBackpackButtonPressed(_pointer)))
             ToggleBackpack();
         else if (!IsBackpackOpen)
             _hud.UpdateSelection(_pointer);
@@ -122,11 +127,20 @@ public class GameInterface
         Begin(_pointer.Remainder);
         _backpackWindow.DrawAtPointer(_painter, _pointer.Position);
         _spriteBatch.End();
+
+        Begin(Vector2.Zero);
+        _deathScreen.DrawDarkness(_painter, _size);
+        _spriteBatch.End();
+
+        Begin(Vector2.Zero, DeathScreen.TextScale);
+        _deathScreen.DrawText(_painter, _size);
+        _spriteBatch.End();
     }
 
-    private void Begin(Vector2 offset)
+    /// <param name="zoom">How much larger than usual everything is.</param>
+    private void Begin(Vector2 offset, int zoom = 1)
     {
-        var transform = Matrix.CreateTranslation(offset.X, offset.Y, 0f) * Matrix.CreateScale(_scale, _scale, 1f);
+        var transform = Matrix.CreateTranslation(offset.X, offset.Y, 0f) * Matrix.CreateScale(_scale * zoom, _scale * zoom, 1f);
 
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
     }

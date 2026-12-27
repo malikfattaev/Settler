@@ -28,6 +28,9 @@ public class Hunger(Hero hero)
 
     public void Update(float elapsed)
     {
+        if (hero.IsDead)
+            return;
+
         var digested = MathF.Min(_undigested, DigestionSpeed * elapsed);
 
         _undigested -= digested;

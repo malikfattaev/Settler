@@ -57,6 +57,13 @@ public class Camera
         _viewSize = screenSize.ToVector2() / _zoom;
     }
 
+    /// <summary>Shows another place at once.</summary>
+    public void JumpTo(Vector2 position)
+    {
+        _position = position;
+        _velocity = Vector2.Zero;
+    }
+
     public void Follow(Vector2 target, float elapsed)
     {
         // Exact solution of the spring equation, so the motion is the same at any frame rate.

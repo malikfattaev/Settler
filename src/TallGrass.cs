@@ -61,10 +61,10 @@ public class TallGrass
         ScatterY
     }
 
-    /// <summary>Sways the tufts around the feet.</summary>
-    public void Update(float elapsed, Vector2 feet, float speed)
+    /// <summary>Sways the tufts around the walkers.</summary>
+    public void Update(float elapsed, IReadOnlyCollection<Walker> walkers)
     {
-        _sway.Update(elapsed, feet, speed, GetTuftsAround(feet, TouchReach));
+        _sway.Update(elapsed, walkers, feet => GetTuftsAround(feet, TouchReach));
     }
 
     /// <summary>Whether there is something to pull out around the given place.</summary>

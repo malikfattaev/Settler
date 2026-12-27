@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 
@@ -7,6 +8,11 @@ namespace Settler;
 public class Obstacles(Forest forest, Structures structures)
 {
     private const int CollisionPasses = 4;
+
+    // Free places are looked for in growing circles. In pixels.
+    private const int SearchStep = 10;
+    private const int SearchDistance = 200;
+    private const int SearchDirections = 8;
 
     /// <summary>Moves a body out of solid things, so it slides along them.</summary>
     /// <returns>False if the body is squeezed and there is no free place right next to it.</returns>
@@ -24,5 +30,25 @@ public class Obstacles(Forest forest, Structures structures)
         }
 
         return false;
+    }
+
+    /// <summary>The nearest place where a body fits.</summary>
+    /// <param name="bodyRadii">Half size of the space the body takes on the ground.</param>
+    public Vector2 FindFreePlace(Vector2 start, Vector2 bodyRadii)
+    {
+        for (var distance = 0; distance <= SearchDistance; distance += SearchStep)
+        {
+            for (var i = 0; i < SearchDirections; i++)
+            {
+                var angle = i * MathHelper.TwoPi / SearchDirections;
+                var place = start + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
+                var velocity = Vector2.Zero;
+
+                if (TryPushOut(ref place, ref velocity, bodyRadii))
+                    return place;
+            }
+        }
+
+        return start;
     }
 }

@@ -25,6 +25,8 @@ public class SettlerGame : Game
     private Structures _structures;
     private Obstacles _obstacles;
     private Combat _combat;
+    private Zombies _zombies;
+    private Revival _revival;
     private Hero _hero;
     private Shadows _shadows;
     private DayCycle _dayCycle;
@@ -79,11 +81,13 @@ public class SettlerGame : Game
         _structures = new Structures(Content, _particles);
         _obstacles = new Obstacles(_forest, _structures);
         _combat = new Combat();
+        _zombies = new Zombies(Content, _hero, _structures, _obstacles, _combat, _particles);
+        _revival = new Revival(_hero, _structures, _obstacles, _zombies, _camera);
         _drops = new Drops(Content, backpack);
         _harvesting = new Harvesting(_forest, _structures, _particles, _drops);
         _hunger = new Hunger(_hero);
         _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _farmland, _structures, _combat, _harvesting, _particles, _drops);
-        _interface = new GameInterface(Content, _spriteBatch, _hero, backpack, _settings, _dayCycle);
+        _interface = new GameInterface(Content, _spriteBatch, _hero, backpack, _settings, _dayCycle, _revival);
 
         FitToScreen();
     }
@@ -113,10 +117,15 @@ public class SettlerGame : Game
         _hunger.Update(elapsed);
         _harvesting.Update(elapsed);
         _drops.Update(elapsed, _hero);
+        _zombies.Update(elapsed, Sky.GetDarkness(_dayCycle.Hour), _camera.VisibleArea);
+        _revival.Update(elapsed);
         _particles.Update(elapsed);
-        _forest.Update(elapsed, _hero);
         _structures.Update(elapsed);
-        _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
+
+        Walker[] walkers = [_hero.Walker, .. _zombies.Walkers];
+
+        _forest.Update(elapsed, walkers, [_hero.Silhouette, .. _zombies.Threats]);
+        _tallGrass.Update(elapsed, walkers);
         _dayCycle.Update(elapsed);
         _lighting.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
@@ -151,8 +160,10 @@ public class SettlerGame : Game
         _harvesting.Draw(_spriteBatch, visibleArea);
         _drops.Draw(_spriteBatch, visibleArea);
         _particles.Draw(_spriteBatch, visibleArea);
+        _zombies.Draw(_spriteBatch, visibleArea);
+        _zombies.DrawThroughLeaves(_spriteBatch, _forest);
         _hero.Draw(_spriteBatch, visibleArea);
-        _hero.DrawThroughLeaves(_spriteBatch, _forest.HeroCover);
+        _hero.DrawThroughLeaves(_spriteBatch, _forest.GetCover(_hero.Silhouette));
         _spriteBatch.End();
 
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
@@ -217,6 +228,7 @@ public class SettlerGame : Game
         _structures.DrawShadows(_spriteBatch, _shadows);
         _harvesting.DrawShadows(_spriteBatch, _shadows);
         _drops.DrawShadows(_spriteBatch, _shadows);
+        _zombies.DrawShadows(_spriteBatch, _shadows);
         _hero.DrawShadow(_spriteBatch, _shadows);
         _spriteBatch.End();
 

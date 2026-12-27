@@ -53,6 +53,12 @@ public class Handwork(
     /// <param name="isTouchPressed">Whether the button that touches things whatever is in the hands went down.</param>
     public void Update(Vector2? pointer, bool isUsePressed, bool isUseDown, bool isTouchPressed)
     {
+        if (hero.IsDead)
+        {
+            LetGo();
+            return;
+        }
+
         var item = backpack.Selected?.Item;
         var fireplace = pointer is { } spot ? structures.FindFireplace(hero, spot, FireReach) : null;
 
@@ -91,6 +97,16 @@ public class Handwork(
             Swing(item, aim);
         else if (item is { IsPlaceable: true } && _clickAim is { } place)
             Place(item, place);
+    }
+
+    /// <summary>Forgets everything the hands were going to do.</summary>
+    private void LetGo()
+    {
+        _clickAim = null;
+        _clickedFire = null;
+        Gatherable = null;
+        TileTarget = null;
+        structures.Highlight(null);
     }
 
     private TileTarget FindTiles(Item item, Vector2 aim)

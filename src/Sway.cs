@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 
 namespace Settler;
 
-/// <summary>Makes plants swing in place when someone walks through them.</summary>
+/// <summary>Makes plants swing in place when somebody walks through them.</summary>
 public class Sway
 {
     // Swinging in radians per second and its delay between neighbouring plants in radians per pixel.
@@ -33,24 +34,24 @@ public class Sway
         return _movingPlants.TryGetValue(cell, out var plant) ? plant.Spring.Value : 0f;
     }
 
-    /// <summary>Swings the plants around the feet. The faster the feet move, the stronger the swing.</summary>
-    /// <param name="plants">Cells and roots of the plants near the feet.</param>
-    public void Update(float elapsed, Vector2 feet, float speed, IEnumerable<(Point Cell, Vector2 Root)> plants)
+    /// <summary>Swings the plants around the walkers. The faster they move, the stronger the swing.</summary>
+    /// <param name="findPlants">Gives cells and roots of the plants near the feet.</param>
+    public void Update(float elapsed, IReadOnlyCollection<Walker> walkers, Func<Vector2, IEnumerable<(Point Cell, Vector2 Root)>> findPlants)
     {
         _phase = (_phase + Frequency * elapsed) % MathHelper.TwoPi;
 
-        if (speed > 0f)
+        foreach (var walker in walkers.Where(walker => walker.Speed > 0f))
         {
-            foreach (var (cell, root) in plants)
+            foreach (var (cell, root) in findPlants(walker.Feet))
             {
-                if (GetTouch(root, feet) > 0f)
+                if (GetTouch(root, walker.Feet) > 0f)
                     _movingPlants.TryAdd(cell, new Plant(root, new Spring()));
             }
         }
 
         foreach (var (cell, plant) in _movingPlants)
         {
-            var push = GetPush(plant.Root, feet, speed);
+            var push = GetPush(plant.Root, walkers);
             plant.Spring.Update(push, elapsed);
 
             if (push == 0f && plant.Spring.IsAtRest)
@@ -64,9 +65,9 @@ public class Sway
         return MathF.Max(0f, 1f - ((root - feet) / _reach).Length());
     }
 
-    private float GetPush(Vector2 root, Vector2 feet, float speed)
+    private float GetPush(Vector2 root, IReadOnlyCollection<Walker> walkers)
     {
-        var strength = MathF.Sqrt(GetTouch(root, feet)) * speed * StrengthPerSpeed;
+        var strength = walkers.Max(walker => MathF.Sqrt(GetTouch(root, walker.Feet)) * walker.Speed) * StrengthPerSpeed;
 
         return strength * MathF.Sin(_phase - root.X * Delay);
     }

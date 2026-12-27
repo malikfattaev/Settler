@@ -22,6 +22,8 @@ public static class Labels
     public const string Health = "Health";
     public const string Food = "Food";
 
+    public const string Death = "You died";
+
     public const string Damage = "Damage";
     public const string Speed = "Speed";
     public const string Push = "Push";

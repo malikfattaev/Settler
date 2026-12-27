@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>Plays the motions of the hero and makes them take effect at the right moment.</summary>
+/// <summary>Plays motions of somebody's hands and makes them take effect at the right moment.</summary>
 public class Performer
 {
     private static readonly Point FrameSize = new(96, 96);
@@ -28,17 +28,18 @@ public class Performer
     // How long the hero still can't start a new motion after leaving the last one early.
     private float _rest;
 
-    public Performer(ContentManager content)
+    /// <param name="folder">Where the sprite sheets are.</param>
+    public Performer(ContentManager content, string folder, Motion[] motions)
     {
-        var layered = Motion.All.Where(motion => motion.HasLayers).ToArray();
+        var layered = motions.Where(motion => motion.HasLayers).ToArray();
 
-        _animations = Load(Motion.All);
+        _animations = Load(motions);
         _behindLegs = Load(layered, "Behind");
         _overLegs = Load(layered, "Over");
 
-        Dictionary<Motion, Animation> Load(Motion[] motions, string layer = "") => motions.ToDictionary(
+        Dictionary<Motion, Animation> Load(Motion[] loaded, string layer = "") => loaded.ToDictionary(
             motion => motion,
-            motion => new Animation(content.Load<Texture2D>($"Hero/{motion.Sheet}{layer}"), FrameSize, FeetOrigin, motion.FrameDuration));
+            motion => new Animation(content.Load<Texture2D>($"{folder}/{motion.Sheet}{layer}"), FrameSize, FeetOrigin, motion.FrameDuration));
     }
 
     public bool IsActive => _motion is not null;
@@ -50,7 +51,7 @@ public class Performer
 
     /// <param name="effect">Called when the motion reaches its effect frame.</param>
     /// <param name="canMove">Whether the legs can walk meanwhile. Only for motions with layers.</param>
-    public void Start(Motion motion, Action effect, bool canMove)
+    public void Start(Motion motion, Action effect, bool canMove = false)
     {
         _canMove = canMove;
         _motion = motion;
@@ -93,6 +94,13 @@ public class Performer
         _effect = null;
 
         return true;
+    }
+
+    /// <summary>Drops the motion, whether it has taken effect or not.</summary>
+    public void Stop()
+    {
+        _motion = null;
+        _effect = null;
     }
 
     public void Draw(SpriteBatch spriteBatch, Vector2 feet, Direction direction, Color color, float layerDepth)
