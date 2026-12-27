@@ -39,6 +39,12 @@ public class Camera
         }
     }
 
+    /// <summary>Point of the world shown at the given point of the screen.</summary>
+    public Vector2 ToWorld(Point screenPosition)
+    {
+        return TopLeft + screenPosition.ToVector2() / _zoom;
+    }
+
     public void FitToScreen(Point screenSize)
     {
         _zoom = screenSize.Y / ViewHeight;

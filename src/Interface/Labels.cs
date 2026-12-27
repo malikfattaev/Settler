@@ -12,6 +12,11 @@ public static class Labels
     public const string MissingRecipes = "Missing";
     public const string NoRecipes = "Nothing here yet";
 
+    public const string TileHighlight = "Tile highlight";
+    public const string GameCursor = "Game cursor";
+    public const string On = "on";
+    public const string Off = "off";
+
     public const string Health = "Health";
     public const string Food = "Food";
 }

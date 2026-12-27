@@ -6,5 +6,7 @@ public enum Icon
     Heart,
     Food,
     Backpack,
-    Book
+    Book,
+    Tile,
+    Cursor
 }

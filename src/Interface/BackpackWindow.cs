@@ -4,7 +4,7 @@ using Settler.Items;
 
 namespace Settler.Interface;
 
-/// <summary>Crafting on the left and the backpack on the right.</summary>
+/// <summary>Crafting on the left, the backpack on the right and buttons with settings at its side.</summary>
 public class BackpackWindow
 {
     private const int Height = 254;
@@ -20,11 +20,12 @@ public class BackpackWindow
     private readonly Backpack _backpack;
     private readonly CraftingPanel _craftingPanel;
     private readonly BackpackPanel _backpackPanel;
+    private readonly TogglePanel _togglePanel;
 
     // From 0 when closed to 1 when fully open.
     private float _openness;
 
-    public BackpackWindow(Point screenSize, Hero hero, Backpack backpack)
+    public BackpackWindow(Point screenSize, Hero hero, Backpack backpack, GameSettings settings)
     {
         const int width = CraftingPanel.Width + Gap + BackpackPanel.Width;
         var corner = new Point((screenSize.X - width) / 2, (screenSize.Y - Height) / 2);
@@ -34,6 +35,7 @@ public class BackpackWindow
         _craftingPanel = new CraftingPanel(new Rectangle(corner, new Point(CraftingPanel.Width, Height)), backpack);
         _backpackPanel = new BackpackPanel(
             new Rectangle(corner.X + CraftingPanel.Width + Gap, corner.Y, BackpackPanel.Width, Height), hero, backpack);
+        _togglePanel = new TogglePanel(new Point(corner.X + width + Gap, corner.Y), settings);
     }
 
     public bool IsOpen { get; private set; }
@@ -59,12 +61,14 @@ public class BackpackWindow
     {
         var change = elapsed / OpeningDuration;
         _openness = Math.Clamp(_openness + (IsOpen ? change : -change), 0f, 1f);
+        _togglePanel.UpdateKeys();
 
         if (!IsOpen)
             return;
 
         _craftingPanel.Update(elapsed, pointer);
         _backpackPanel.Update(elapsed, pointer);
+        _togglePanel.Update(elapsed, pointer);
     }
 
     public void DrawShade(Painter painter)
@@ -80,10 +84,11 @@ public class BackpackWindow
         painter.Opacity = Visibility;
         _craftingPanel.Draw(painter);
         _backpackPanel.Draw(painter);
+        _togglePanel.Draw(painter);
         painter.Opacity = 1f;
     }
 
-    /// <summary>Draws what follows the pointer: the held stack or a hint about the item under it.</summary>
+    /// <summary>Draws what follows the pointer: the held stack or a hint about what is under it.</summary>
     public void DrawAtPointer(Painter painter, Point pointer)
     {
         if (!IsOpen)
@@ -91,7 +96,7 @@ public class BackpackWindow
 
         if (_backpack.Held is { } held)
             painter.DrawStack(held, pointer - new Point(SlotGrid.SlotSize / 2));
-        else if ((_backpackPanel.GetItemAt(pointer)?.Name ?? _craftingPanel.GetHintAt(pointer)) is { } hint)
+        else if ((_backpackPanel.GetItemAt(pointer)?.Name ?? _craftingPanel.GetHintAt(pointer) ?? _togglePanel.GetHintAt(pointer)) is { } hint)
             DrawHint(painter, hint, pointer);
     }
 

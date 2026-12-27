@@ -132,6 +132,12 @@ public class Forest
         return false;
     }
 
+    /// <summary>Whether something grows or lies on the given area of the ground.</summary>
+    public bool Occupies(Rectangle area)
+    {
+        return GetProps(area).Any(prop => Oval.Overlaps(prop.Root, prop.Kind.Footprint, area));
+    }
+
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
         foreach (var prop in GetProps(visibleArea))

@@ -200,6 +200,17 @@
 /processorParam:TextureFormat=Color
 /build:Interface/Button.png
 
+#begin Interface/Cursor.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Interface/Cursor.png
+
 #begin Interface/Font.png
 /importer:TextureImporter
 /processor:TextureProcessor

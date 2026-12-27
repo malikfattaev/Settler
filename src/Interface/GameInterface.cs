@@ -17,21 +17,28 @@ public class GameInterface
     private readonly Pointer _pointer = new();
     private readonly Hero _hero;
     private readonly Backpack _backpack;
+    private readonly GameSettings _settings;
+    private readonly GameCursor _cursor;
 
     // Screen pixels in a pixel of the interface. Always whole, so the picture stays sharp.
     private int _scale;
     private Hud _hud;
     private BackpackWindow _backpackWindow;
 
-    public GameInterface(ContentManager content, SpriteBatch spriteBatch, Hero hero, Backpack backpack)
+    public GameInterface(ContentManager content, SpriteBatch spriteBatch, Hero hero, Backpack backpack, GameSettings settings)
     {
         _spriteBatch = spriteBatch;
         _painter = new Painter(content, spriteBatch);
         _hero = hero;
         _backpack = backpack;
+        _settings = settings;
+        _cursor = new GameCursor(content.Load<Texture2D>("Interface/Cursor"));
     }
 
     public bool IsBackpackOpen => _backpackWindow.IsOpen;
+
+    /// <summary>Where the pointer is on the screen, or nothing if the interface is under it.</summary>
+    public Point? PointerOverWorld => IsBackpackOpen || _hud.Contains(_pointer.Position) ? null : _pointer.ScreenPosition;
 
     /// <summary>Lays everything out for a screen of the given size.</summary>
     public void FitToScreen(Point screenSize)
@@ -45,7 +52,8 @@ public class GameInterface
         var size = screenSize / new Point(_scale);
 
         _hud = new Hud(size, _hero, _backpack);
-        _backpackWindow = new BackpackWindow(size, _hero, _backpack);
+        _backpackWindow = new BackpackWindow(size, _hero, _backpack, _settings);
+        _cursor.FitToScreen(_scale);
 
         if (wasBackpackOpen)
             _backpackWindow.Open();
@@ -64,6 +72,7 @@ public class GameInterface
 
         _backpackWindow.Update(elapsed, _pointer);
         _hud.Update(elapsed, _pointer.Position);
+        _cursor.Update(_settings.IsGameCursorOn);
     }
 
     public void Draw()

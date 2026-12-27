@@ -8,6 +8,8 @@ namespace Settler;
 
 public class SettlerGame : Game
 {
+    private readonly GameSettings _settings = new();
+
     private GraphicsDeviceManager _graphics;
     private SpriteBatch _spriteBatch;
     private Canvas _canvas;
@@ -17,6 +19,7 @@ public class SettlerGame : Game
     private Hero _hero;
     private Shadows _shadows;
     private Sunlight _sunlight;
+    private TileHighlight _tileHighlight;
     private Camera _camera;
     private GameInterface _interface;
     private Point _screenSize;
@@ -51,8 +54,9 @@ public class SettlerGame : Game
         _hero = new Hero(Content, Vector2.Zero);
         _shadows = new Shadows(GraphicsDevice);
         _sunlight = new Sunlight(Content);
+        _tileHighlight = new TileHighlight(GraphicsDevice);
         _camera = new Camera(_hero.Center);
-        _interface = new GameInterface(Content, _spriteBatch, _hero, CreateBackpack());
+        _interface = new GameInterface(Content, _spriteBatch, _hero, CreateBackpack(), _settings);
 
         FitToScreen();
     }
@@ -78,6 +82,9 @@ public class SettlerGame : Game
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
 
+        var pointer = _settings.IsTileHighlightOn ? _interface.PointerOverWorld : null;
+        _tileHighlight.Update(elapsed, pointer is { } position ? _camera.ToWorld(position) : null, _hero, _forest);
+
         PhysicalKeyboard.EndFrame();
 
         base.Update(gameTime);
@@ -101,6 +108,10 @@ public class SettlerGame : Game
         _forest.Draw(_spriteBatch, visibleArea);
         _hero.Draw(_spriteBatch, visibleArea);
         _hero.DrawThroughLeaves(_spriteBatch, _forest.HeroCover);
+        _spriteBatch.End();
+
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
+        _tileHighlight.Draw(_spriteBatch);
         _spriteBatch.End();
 
         _spriteBatch.Begin(transformMatrix: _canvas.Transform);

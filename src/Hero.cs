@@ -89,6 +89,12 @@ public class Hero
     /// <summary>Current speed in pixels per second.</summary>
     public float Speed => _velocity.Length();
 
+    /// <summary>Whether the hero's feet touch the given area of the ground.</summary>
+    public bool StandsOn(Rectangle area)
+    {
+        return Oval.Overlaps(_position, Footprint, area);
+    }
+
     public void Update(float elapsed, Forest forest)
     {
         var movement = ReadMovement();

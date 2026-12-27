@@ -18,6 +18,9 @@ public class Pointer
 
     public Point Position { get; private set; }
 
+    /// <summary>Position in screen pixels.</summary>
+    public Point ScreenPosition { get; private set; }
+
     /// <summary>The rest of the position, smaller than a pixel of the interface. Lets things follow the pointer smoothly.</summary>
     public Vector2 Remainder { get; private set; }
 
@@ -38,8 +41,9 @@ public class Pointer
 
         _buttons = Sdl.GetMouseState(out var x, out var y);
         _wheel = Mouse.GetState().ScrollWheelValue;
-        Position = new Point(x, y) / new Point(scale);
-        Remainder = new Vector2(x, y) / scale - Position.ToVector2();
+        ScreenPosition = new Point(x, y);
+        Position = ScreenPosition / new Point(scale);
+        Remainder = ScreenPosition.ToVector2() / scale - Position.ToVector2();
     }
 
     private bool IsPressed(Sdl.MouseButtons button)

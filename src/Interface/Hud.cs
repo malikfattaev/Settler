@@ -62,6 +62,11 @@ public class Hud
         _selection = backpack.SelectedQuickSlot;
     }
 
+    public bool Contains(Point point)
+    {
+        return _vitalsPanel.Contains(point) || _quickPanel.Contains(point) || _buttonPanel.Contains(point);
+    }
+
     public bool IsBackpackButtonPressed(Pointer pointer)
     {
         return pointer.IsLeftPressed && _backpackButton.Contains(pointer.Position);
