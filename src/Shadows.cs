@@ -6,13 +6,12 @@ namespace Settler;
 /// <summary>Shade that objects cast on the ground. It is collected into one picture first, so overlapping shadows don't add up.</summary>
 public class Shadows
 {
-    private const float Opacity = 0.2f;
+    private const float MaxOpacity = 0.2f;
 
     // Shade is soft, so a smaller picture is enough and saves a lot of drawing.
     private const int Downscaling = 2;
 
-    // Shadow length relative to the height of the object, along each axis.
-    private const float LengthX = 0.45f;
+    // How far down the screen a shadow reaches, relative to the height of the object.
     private const float LengthY = 0.4f;
 
     /// <summary>Clears the shade under everything drawn with it.</summary>
@@ -28,24 +27,28 @@ public class Shadows
 
     private RenderTarget2D _target;
 
+    // How far to the right a shadow reaches, relative to the height of the object.
+    private float _lengthX;
+    private float _strength;
+
     public Shadows(GraphicsDevice graphicsDevice)
     {
         _graphicsDevice = graphicsDevice;
     }
 
-    /// <summary>Lays upright objects down on the ground, away from the sun.</summary>
-    public static Matrix Projection { get; } = new(
+    /// <summary>Lays upright objects down on the ground, away from the light.</summary>
+    public Matrix Projection => new(
         1f, 0f, 0f, 0f,
-        -LengthX, -LengthY, 0f, 0f,
+        -_lengthX, -LengthY, 0f, 0f,
         0f, 0f, 1f, 0f,
         0f, 0f, 0f, 1f);
 
     /// <summary>Where to draw an object under <see cref="Projection"/> so that its shadow starts at the given point.</summary>
-    public static Vector2 GetSource(Vector2 ground)
+    public Vector2 GetSource(Vector2 ground)
     {
         var y = -ground.Y / LengthY;
 
-        return new Vector2(ground.X + y * LengthX, y);
+        return new Vector2(ground.X + y * _lengthX, y);
     }
 
     /// <summary>Converts screen coordinates to coordinates of the collected picture.</summary>
@@ -57,6 +60,14 @@ public class Shadows
         _target = new RenderTarget2D(_graphicsDevice, screenSize.X / Downscaling, screenSize.Y / Downscaling);
     }
 
+    /// <param name="lean">How far to the right the shadows reach, relative to the height of the object.</param>
+    /// <param name="strength">From 0 to 1.</param>
+    public void Update(float lean, float strength)
+    {
+        _lengthX = lean;
+        _strength = strength;
+    }
+
     public void Begin()
     {
         _graphicsDevice.SetRenderTarget(_target);
@@ -65,6 +76,6 @@ public class Shadows
 
     public void Draw(SpriteBatch spriteBatch)
     {
-        spriteBatch.Draw(_target, Vector2.Zero, null, Color.White * Opacity, 0f, Vector2.Zero, Downscaling, SpriteEffects.None, 0f);
+        spriteBatch.Draw(_target, Vector2.Zero, null, Color.White * (MaxOpacity * _strength), 0f, Vector2.Zero, Downscaling, SpriteEffects.None, 0f);
     }
 }

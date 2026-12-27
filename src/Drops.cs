@@ -81,10 +81,10 @@ public class Drops
             Draw(spriteBatch, drop, drop.Ground - new Vector2(0f, drop.Height), Color.White, DepthOrder.At(drop.Ground + new Vector2(0f, DepthLead), visibleArea));
     }
 
-    public void DrawShadows(SpriteBatch spriteBatch)
+    public void DrawShadows(SpriteBatch spriteBatch, Shadows shadows)
     {
         foreach (var drop in _drops)
-            Draw(spriteBatch, drop, Shadows.GetSource(drop.Ground) - new Vector2(0f, drop.Height), Color.Black, 0f);
+            Draw(spriteBatch, drop, shadows.GetSource(drop.Ground) - new Vector2(0f, drop.Height), Color.Black, 0f);
     }
 
     private static void Fall(Drop drop, float elapsed)

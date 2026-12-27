@@ -8,7 +8,7 @@ namespace Settler;
 /// <summary>Everything that grows and lies in the forest.</summary>
 public class PropCatalog
 {
-    private static readonly Color[] BarkChips = [new(247, 228, 191), new(255, 244, 218), new(228, 190, 144)];
+    public static readonly Color[] BarkChips = [new(247, 228, 191), new(255, 244, 218), new(228, 190, 144)];
     private static readonly Color[] BirchChips = [new(247, 228, 191), new(255, 252, 244), new(228, 190, 144)];
     private static readonly Color[] StoneChips = [new(250, 248, 242), new(156, 159, 176), new(111, 113, 134)];
 

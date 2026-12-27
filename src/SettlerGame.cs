@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -8,6 +10,9 @@ namespace Settler;
 
 public class SettlerGame : Game
 {
+    // Share of the light of a fire that is seen in broad daylight.
+    private const float DayFireLight = 0.12f;
+
     private readonly GameSettings _settings = new();
 
     private GraphicsDeviceManager _graphics;
@@ -17,9 +22,12 @@ public class SettlerGame : Game
     private Farmland _farmland;
     private TallGrass _tallGrass;
     private Forest _forest;
+    private Structures _structures;
+    private Obstacles _obstacles;
     private Hero _hero;
     private Shadows _shadows;
-    private Sunlight _sunlight;
+    private DayCycle _dayCycle;
+    private Lighting _lighting;
     private TileHighlight _tileHighlight;
     private Particles _particles;
     private Drops _drops;
@@ -59,17 +67,20 @@ public class SettlerGame : Game
         _forest = new Forest(Content);
         _hero = new Hero(Content, Vector2.Zero);
         _shadows = new Shadows(GraphicsDevice);
-        _sunlight = new Sunlight(Content);
+        _dayCycle = new DayCycle();
+        _lighting = new Lighting(GraphicsDevice, Content);
         _tileHighlight = new TileHighlight(GraphicsDevice);
         _camera = new Camera(_hero.Center);
 
         var backpack = CreateBackpack();
 
         _particles = new Particles(Content);
+        _structures = new Structures(Content, _particles);
+        _obstacles = new Obstacles(_forest, _structures);
         _drops = new Drops(Content, backpack);
-        _harvesting = new Harvesting(_forest, _particles, _drops);
+        _harvesting = new Harvesting(_forest, _structures, _particles, _drops);
         _hunger = new Hunger(_hero);
-        _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _farmland, _harvesting, _particles, _drops);
+        _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _farmland, _structures, _harvesting, _particles, _drops);
         _interface = new GameInterface(Content, _spriteBatch, _hero, backpack, _settings);
 
         FitToScreen();
@@ -95,15 +106,17 @@ public class SettlerGame : Game
         Vector2? pointer = _interface.PointerOverWorld is { } position ? _camera.ToWorld(position) : null;
 
         // The hero goes first: the next blow starts in the same frame in which the last one ends.
-        _hero.Update(elapsed, _forest);
+        _hero.Update(elapsed, _obstacles);
         _handwork.Update(pointer, _interface.IsUsePressed, _interface.IsUseDown);
         _hunger.Update(elapsed);
         _harvesting.Update(elapsed);
         _drops.Update(elapsed, _hero);
         _particles.Update(elapsed);
         _forest.Update(elapsed, _hero);
+        _structures.Update(elapsed);
         _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
-        _sunlight.Update(elapsed);
+        _dayCycle.Update(elapsed);
+        _lighting.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
 
         _tileHighlight.Update(elapsed, _settings.IsTileHighlightOn ? _handwork.TileTarget : null);
@@ -120,6 +133,7 @@ public class SettlerGame : Game
         var transform = _camera.Transform * _canvas.Transform;
 
         DrawShadows(visibleArea);
+        _lighting.Collect(_spriteBatch, visibleArea, _camera.Transform, Sky.GetLight(_dayCycle.Hour), GetLights());
 
         _canvas.Begin();
 
@@ -131,6 +145,7 @@ public class SettlerGame : Game
         _spriteBatch.Begin(SpriteSortMode.FrontToBack, samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _tallGrass.Draw(_spriteBatch, visibleArea);
         _forest.Draw(_spriteBatch, visibleArea);
+        _structures.Draw(_spriteBatch, visibleArea);
         _harvesting.Draw(_spriteBatch, visibleArea);
         _drops.Draw(_spriteBatch, visibleArea);
         _particles.Draw(_spriteBatch, visibleArea);
@@ -148,7 +163,7 @@ public class SettlerGame : Game
 
         _canvas.End(_spriteBatch);
 
-        _sunlight.Draw(_spriteBatch, visibleArea, _camera.Transform);
+        _lighting.Draw(_spriteBatch);
 
         _interface.Draw();
 
@@ -161,6 +176,7 @@ public class SettlerGame : Game
 
         _canvas.FitToScreen(_screenSize);
         _shadows.FitToScreen(_screenSize);
+        _lighting.FitToScreen(_screenSize);
         _camera.FitToScreen(_screenSize);
         _interface.FitToScreen(_screenSize);
     }
@@ -175,20 +191,31 @@ public class SettlerGame : Game
         return backpack;
     }
 
+    /// <summary>Fires are bright at night and hardly seen in the sun.</summary>
+    private IEnumerable<Light> GetLights()
+    {
+        var darkness = Sky.GetDarkness(_dayCycle.Hour);
+
+        return _structures.Lights.Select(light => light with { Color = light.Color * MathHelper.Lerp(DayFireLight, 1f, darkness) });
+    }
+
     private void DrawShadows(Rectangle visibleArea)
     {
         var transform = _camera.Transform * _shadows.Transform;
+        var (lean, strength) = Sky.GetShadow(_dayCycle.Hour);
 
+        _shadows.Update(lean, strength);
         _shadows.Begin();
 
         _spriteBatch.Begin(
             samplerState: SamplerState.PointClamp,
             rasterizerState: RasterizerState.CullNone,
-            transformMatrix: Shadows.Projection * transform);
-        _forest.DrawShadows(_spriteBatch, visibleArea);
-        _harvesting.DrawShadows(_spriteBatch);
-        _drops.DrawShadows(_spriteBatch);
-        _hero.DrawShadow(_spriteBatch);
+            transformMatrix: _shadows.Projection * transform);
+        _forest.DrawShadows(_spriteBatch, visibleArea, _shadows);
+        _structures.DrawShadows(_spriteBatch, _shadows);
+        _harvesting.DrawShadows(_spriteBatch, _shadows);
+        _drops.DrawShadows(_spriteBatch, _shadows);
+        _hero.DrawShadow(_spriteBatch, _shadows);
         _spriteBatch.End();
 
         // The shade lies on the ground, not on the trees that stand over it.
@@ -197,6 +224,7 @@ public class SettlerGame : Game
             samplerState: SamplerState.PointClamp,
             transformMatrix: transform);
         _forest.Draw(_spriteBatch, visibleArea);
+        _structures.Draw(_spriteBatch, visibleArea);
         _harvesting.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
     }

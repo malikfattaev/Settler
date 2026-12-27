@@ -12,11 +12,21 @@ public class Spring(float stiffness = 170f, float damping = 7f)
 
     private const float RestThreshold = 0.02f;
 
+    // Low things are too short to swing, so they jolt from side to side, fast.
+    private const float JoltStiffness = 1800f;
+    private const float JoltDamping = 10f;
+
     private float _velocity;
 
     public float Value { get; private set; }
 
     public bool IsAtRest => MathF.Abs(Value) < RestThreshold && MathF.Abs(_velocity) < RestThreshold;
+
+    /// <summary>A spring for things that are hit. It is out by that many pixels.</summary>
+    public static Spring CreateJolt()
+    {
+        return new Spring(JoltStiffness, JoltDamping);
+    }
 
     /// <summary>Adds to the speed at once, like a blow.</summary>
     public void Push(float speed)

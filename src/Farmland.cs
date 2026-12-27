@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -40,6 +41,12 @@ public class Farmland
         VerticalEdge,
         InnerCorner,
         Whole
+    }
+
+    /// <summary>Whether any tile in the area is tilled.</summary>
+    public bool Overlaps(Rectangle area)
+    {
+        return _tiles.Any(tile => TileGrid.GetArea(tile).Intersects(area));
     }
 
     public bool IsTilled(Point tile)

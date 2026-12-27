@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>Frame around the tile under the pointer: yellow if the item in the hands can be used there, red if not.</summary>
+/// <summary>Frame around the tiles under the pointer: yellow if the item in the hands can be used there, red if not.</summary>
 public class TileHighlight
 {
     private const float FillOpacity = 0.36f;
@@ -21,6 +21,7 @@ public class TileHighlight
     private readonly Texture2D _pixel;
 
     private Vector2 _corner;
+    private Point _size;
     private float _blockedShare;
     private float _opacity;
 
@@ -38,6 +39,8 @@ public class TileHighlight
         if (target is not { } tiles)
             return;
 
+        _size = tiles.Area.Size;
+
         var corner = tiles.Area.Location.ToVector2();
         var targetBlockedShare = tiles.IsPossible ? 0f : 1f;
         var isAppearing = _opacity < 0.1f;
@@ -49,16 +52,16 @@ public class TileHighlight
 
     public void Draw(SpriteBatch spriteBatch)
     {
-        const int size = TileGrid.TileSize;
+        var (width, height) = _size;
         var color = Color.Lerp(FreeColor, BlockedColor, _blockedShare) * _opacity;
 
-        DrawPart(new Rectangle(1, 1, size - 2, size - 2), color * FillOpacity);
+        DrawPart(new Rectangle(1, 1, width - 2, height - 2), color * FillOpacity);
 
         // The corners stay open, which makes the frame look rounded.
-        DrawPart(new Rectangle(1, 0, size - 2, 1), color * FrameOpacity);
-        DrawPart(new Rectangle(1, size - 1, size - 2, 1), color * FrameOpacity);
-        DrawPart(new Rectangle(0, 1, 1, size - 2), color * FrameOpacity);
-        DrawPart(new Rectangle(size - 1, 1, 1, size - 2), color * FrameOpacity);
+        DrawPart(new Rectangle(1, 0, width - 2, 1), color * FrameOpacity);
+        DrawPart(new Rectangle(1, height - 1, width - 2, 1), color * FrameOpacity);
+        DrawPart(new Rectangle(0, 1, 1, height - 2), color * FrameOpacity);
+        DrawPart(new Rectangle(width - 1, 1, 1, height - 2), color * FrameOpacity);
 
         void DrawPart(Rectangle part, Color partColor)
         {

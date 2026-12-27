@@ -58,8 +58,8 @@ public class FallingTree(Prop tree, int side)
         tree.Kind.DrawFalling(spriteBatch, tree.Root, tree.Variant, _angle * side, Color.White * Opacity, DepthOrder.At(tree.Front, visibleArea));
     }
 
-    public void DrawShadow(SpriteBatch spriteBatch)
+    public void DrawShadow(SpriteBatch spriteBatch, Shadows shadows)
     {
-        tree.Kind.DrawFalling(spriteBatch, Shadows.GetSource(tree.Root), tree.Variant, _angle * side, Color.Black * Opacity, 0f);
+        tree.Kind.DrawFalling(spriteBatch, shadows.GetSource(tree.Root), tree.Variant, _angle * side, Color.Black * Opacity, 0f);
     }
 }

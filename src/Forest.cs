@@ -39,19 +39,8 @@ public class Forest
     private const float ShakePush = 13f;
     private const float ShakeAngle = 0.018f;
 
-    // Low objects are too short to swing, so they jolt from side to side, fast. The spring is out by that many pixels.
+    // How strongly a blow jolts low objects from side to side.
     private const float JoltPush = 230f;
-    private const float JoltStiffness = 1800f;
-    private const float JoltDamping = 10f;
-
-    // The ground is seen at an angle, so distances up and down the screen look shorter than they are.
-    private const float DepthStretch = 1.6f;
-
-    // How far from the aim, as a cosine, an object can be to be hit.
-    private const float AimPrecision = 0.6f;
-
-    private const int CollisionPasses = 4;
-    private const float ContactTolerance = 0.001f;
 
     private static readonly Point CellSize = new(80, 60);
     private static readonly Vector2 MaxScatter = new(26, 18);
@@ -59,6 +48,9 @@ public class Forest
     // How far sprites and their shadows reach from the root.
     private static readonly Point ReachBefore = new(180, 110);
     private static readonly Point ReachAfter = new(70, 240);
+
+    // How far the longest shadow reaches from the crown.
+    private const int ShadowReach = 115;
 
     // Half size of the area around the feet where bushes are touched.
     private static readonly Vector2 TouchReach = new(30, 18);
@@ -120,7 +112,7 @@ public class Forest
     public Prop? FindSolid(Hero hero, Vector2 aim, float reach)
     {
         return GetPropsNear(hero.Feet, reach)
-            .Where(prop => prop.Kind.IsSolid && (prop.Kind.Contains(aim, prop.Root) || IsAimedAt(prop, hero, aim)))
+            .Where(prop => prop.Kind.IsSolid && (prop.Kind.Contains(aim, prop.Root) || Aiming.IsAimedAt(prop.Base, hero, aim)))
             .OrderBy(prop => Vector2.Distance(prop.Root, aim))
             .Cast<Prop?>()
             .FirstOrDefault();
@@ -133,7 +125,7 @@ public class Forest
 
         return GetPropsNear(feet, reach)
             .Where(prop => prop.Kind.Material == Material.Plant)
-            .Where(prop => prop.Kind.Contains(aim, prop.Root) || Oval.Overlaps(prop.Root, prop.Kind.Footprint, tile))
+            .Where(prop => prop.Kind.Contains(aim, prop.Root) || prop.Base.Overlaps(tile))
             .OrderBy(prop => Vector2.Distance(prop.Root, aim))
             .Cast<Prop?>()
             .FirstOrDefault();
@@ -144,7 +136,7 @@ public class Forest
     {
         return GetPropsNear(feet, reach)
             .Where(prop => prop.Kind.IsGatherable)
-            .OrderBy(prop => GetGap(prop, feet))
+            .OrderBy(prop => Aiming.GetGap(prop.Base, feet))
             .Cast<Prop?>()
             .FirstOrDefault();
     }
@@ -161,50 +153,20 @@ public class Forest
     {
         var isTall = prop.Kind.HasCrown;
 
-        _shaken.TryAdd(prop.Cell, isTall ? new Spring() : new Spring(JoltStiffness, JoltDamping));
+        _shaken.TryAdd(prop.Cell, isTall ? new Spring() : Spring.CreateJolt());
         _shaken[prop.Cell].Push((isTall ? ShakePush : JoltPush) * side);
     }
 
-    /// <summary>Moves a body out of solid objects and takes away the speed it had towards them, so it slides along.</summary>
-    /// <returns>False if the body is squeezed and there is no free place right next to it.</returns>
-    public bool TryPushOut(ref Vector2 position, ref Vector2 velocity, Vector2 bodyFootprint)
+    /// <summary>Space taken by solid objects around the point.</summary>
+    public IEnumerable<Oval> GetSolids(Vector2 point)
     {
-        for (var pass = 0; pass < CollisionPasses; pass++)
-        {
-            var isFree = true;
-
-            foreach (var prop in GetProps(new Rectangle(position.ToPoint(), Point.Zero)))
-            {
-                if (!prop.Kind.IsSolid)
-                    continue;
-
-                var radii = prop.Kind.Footprint + bodyFootprint;
-                var offset = (position - prop.Root) / radii;
-                var distance = offset.Length();
-
-                if (distance is 0f or >= 1f - ContactTolerance)
-                    continue;
-
-                // The shortest way out of the ellipse. A longer one would drag a body that just leans on it.
-                var slope = offset / distance / radii;
-                var normal = Vector2.Normalize(slope);
-
-                position += normal * (1f - distance) / slope.Length();
-                velocity -= normal * MathF.Min(Vector2.Dot(velocity, normal), 0f);
-                isFree = false;
-            }
-
-            if (isFree)
-                return true;
-        }
-
-        return false;
+        return GetProps(new Rectangle(point.ToPoint(), Point.Zero)).Where(prop => prop.Kind.IsSolid).Select(prop => prop.Base);
     }
 
     /// <summary>Whether something grows or lies on the given area of the ground.</summary>
     public bool Occupies(Rectangle area)
     {
-        return GetProps(area).Any(prop => Oval.Overlaps(prop.Root, prop.Kind.Footprint, area));
+        return GetProps(area).Any(prop => prop.Base.Overlaps(area));
     }
 
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
@@ -217,10 +179,13 @@ public class Forest
         }
     }
 
-    public void DrawShadows(SpriteBatch spriteBatch, Rectangle visibleArea)
+    public void DrawShadows(SpriteBatch spriteBatch, Rectangle visibleArea, Shadows shadows)
     {
+        // Shadows fall to both sides, so they also come from objects far to the right.
+        visibleArea.Width += ShadowReach;
+
         foreach (var prop in GetProps(visibleArea))
-            Draw(spriteBatch, prop, Shadows.GetSource(prop.Root), Color.Black, 0f);
+            Draw(spriteBatch, prop, shadows.GetSource(prop.Root), Color.Black, 0f);
     }
 
     private void Draw(SpriteBatch spriteBatch, Prop prop, Vector2 position, Color color, float layerDepth)
@@ -232,25 +197,9 @@ public class Forest
         prop.Kind.Draw(spriteBatch, position + jolt, prop.Variant, _sway.GetLean(prop.Cell), angle, color, layerDepth);
     }
 
-    /// <summary>Distance over the ground from the feet to the edge of the object.</summary>
-    private static float GetGap(Prop prop, Vector2 feet)
-    {
-        return ((prop.Root - feet) * new Vector2(1f, DepthStretch)).Length() - prop.Kind.Footprint.X;
-    }
-
-    /// <summary>Whether the aim is on the side of the object, seen from the body or from the feet of the hero.</summary>
-    private static bool IsAimedAt(Prop prop, Hero hero, Vector2 aim)
-    {
-        var wayToProp = prop.Root - hero.Feet;
-
-        return IsAlong(aim - hero.Center) || IsAlong(aim - hero.Feet);
-
-        bool IsAlong(Vector2 wayToAim) => Vector2.Dot(wayToAim, wayToProp) >= AimPrecision * wayToAim.Length() * wayToProp.Length();
-    }
-
     private IEnumerable<Prop> GetPropsNear(Vector2 feet, float reach)
     {
-        return GetProps(new Rectangle(feet.ToPoint(), Point.Zero)).Where(prop => GetGap(prop, feet) <= reach);
+        return GetProps(new Rectangle(feet.ToPoint(), Point.Zero)).Where(prop => Aiming.GetGap(prop.Base, feet) <= reach);
     }
 
     private static bool Hides(Prop prop, Rectangle body, float depth)

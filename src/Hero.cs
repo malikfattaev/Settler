@@ -105,7 +105,7 @@ public class Hero
     /// <summary>Whether the hero's feet touch the given area of the ground.</summary>
     public bool StandsOn(Rectangle area)
     {
-        return Oval.Overlaps(_position, Footprint, area);
+        return new Oval(_position, Footprint).Overlaps(area);
     }
 
     /// <summary>Turns the hero and starts the motion.</summary>
@@ -116,7 +116,7 @@ public class Hero
         _performer.Start(motion, effect);
     }
 
-    public void Update(float elapsed, Forest forest)
+    public void Update(float elapsed, Obstacles obstacles)
     {
         _performer.Update(elapsed);
 
@@ -132,7 +132,7 @@ public class Hero
         var targetVelocity = isMoving ? Vector2.Normalize(movement) * speed : Vector2.Zero;
 
         _velocity = Approach(_velocity, targetVelocity, Acceleration * elapsed);
-        Move(elapsed, forest);
+        Move(elapsed, obstacles);
 
         if (isMoving)
             Turn(Directions.Along(movement), elapsed);
@@ -172,9 +172,9 @@ public class Hero
         DrawBody(spriteBatch, feet, Direction.Down, color, 0f);
     }
 
-    public void DrawShadow(SpriteBatch spriteBatch)
+    public void DrawShadow(SpriteBatch spriteBatch, Shadows shadows)
     {
-        Draw(spriteBatch, Shadows.GetSource(_position), _direction, Color.Black, 0f);
+        Draw(spriteBatch, shadows.GetSource(_position), _direction, Color.Black, 0f);
     }
 
     private void Draw(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
@@ -194,12 +194,12 @@ public class Hero
         animation.Draw(spriteBatch, position, direction, progress, color, layerDepth);
     }
 
-    private void Move(float elapsed, Forest forest)
+    private void Move(float elapsed, Obstacles obstacles)
     {
         var start = _position;
         _position += _velocity * elapsed;
 
-        if (forest.TryPushOut(ref _position, ref _velocity, Footprint))
+        if (obstacles.TryPushOut(ref _position, ref _velocity, Footprint))
             return;
 
         _position = start;

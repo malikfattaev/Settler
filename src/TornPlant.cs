@@ -60,9 +60,9 @@ public class TornPlant(Prop plant, Vector2 way, int side)
         Draw(spriteBatch, Ground, Color.White * Opacity, DepthOrder.At(Ground + new Vector2(0f, plant.Kind.Footprint.Y), visibleArea));
     }
 
-    public void DrawShadow(SpriteBatch spriteBatch)
+    public void DrawShadow(SpriteBatch spriteBatch, Shadows shadows)
     {
-        Draw(spriteBatch, Shadows.GetSource(Ground), Color.Black * Opacity, 0f);
+        Draw(spriteBatch, shadows.GetSource(Ground), Color.Black * Opacity, 0f);
     }
 
     private void Draw(SpriteBatch spriteBatch, Vector2 ground, Color color, float layerDepth)

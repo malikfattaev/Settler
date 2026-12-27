@@ -7,7 +7,7 @@ using Settler.Items;
 namespace Settler;
 
 /// <summary>Breaks trees, rocks, stumps and bushes with tools and gives what they are made of.</summary>
-public class Harvesting(Forest forest, Particles particles, Drops drops)
+public class Harvesting(Forest forest, Structures structures, Particles particles, Drops drops)
 {
     // How high tools hit.
     private const float BlowHeight = 18f;
@@ -71,6 +71,22 @@ public class Harvesting(Forest forest, Particles particles, Drops drops)
             Crumble(prop);
     }
 
+    /// <summary>Hits a thing placed by the hero. The right tool turns it back into an item.</summary>
+    public void Hit(Structure structure, Item tool, Vector2 from)
+    {
+        var kind = structure.Kind;
+
+        structure.Shake(structure.Middle.X < from.X ? -1 : 1);
+        particles.Scatter(ParticleStyle.Chip, PropCatalog.BarkChips, ChipCount, structure.Front, kind.Footprint.Y, kind.Footprint * 0.5f);
+
+        if (tool.Breaks != kind.Material || ++structure.Damage < kind.Toughness)
+            return;
+
+        structures.Remove(structure);
+        particles.Scatter(ParticleStyle.Chip, PropCatalog.BarkChips, PieceCount, structure.Front, kind.Footprint.Y, kind.Footprint);
+        drops.Scatter(new ItemStack(structure.Item, 1), structure.Middle);
+    }
+
     public void Update(float elapsed)
     {
         foreach (var fallingTree in _fallingTrees)
@@ -98,13 +114,13 @@ public class Harvesting(Forest forest, Particles particles, Drops drops)
             tornPlant.Draw(spriteBatch, visibleArea);
     }
 
-    public void DrawShadows(SpriteBatch spriteBatch)
+    public void DrawShadows(SpriteBatch spriteBatch, Shadows shadows)
     {
         foreach (var fallingTree in _fallingTrees)
-            fallingTree.DrawShadow(spriteBatch);
+            fallingTree.DrawShadow(spriteBatch, shadows);
 
         foreach (var tornPlant in _tornPlants)
-            tornPlant.DrawShadow(spriteBatch);
+            tornPlant.DrawShadow(spriteBatch, shadows);
     }
 
     private void ScatterBits(Prop prop, Vector2 from)

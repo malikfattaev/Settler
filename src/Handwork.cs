@@ -1,9 +1,10 @@
+using System;
 using Microsoft.Xna.Framework;
 using Settler.Items;
 
 namespace Settler;
 
-/// <summary>What the hero does with the hands: swings tools, eats and gathers.</summary>
+/// <summary>What the hero does with the hands: swings tools, places things, eats and gathers.</summary>
 public class Handwork(
     Hero hero,
     Backpack backpack,
@@ -11,12 +12,13 @@ public class Handwork(
     Forest forest,
     TallGrass tallGrass,
     Farmland farmland,
+    Structures structures,
     Harvesting harvesting,
     Particles particles,
     Drops drops)
 {
     // How far from the feet things can be hit and picked.
-    private const float SwingReach = 28f;
+    private const float SwingReach = 32f;
     private const float GatherReach = 20f;
 
     // How far from the feet the middle of a tile can be to till it or to place something on it.
@@ -31,7 +33,7 @@ public class Handwork(
 
     private static readonly Color[] GrassBlades = [new(92, 160, 118), new(126, 190, 140), new(206, 234, 170)];
 
-    // Where the last click aimed the tool, until the hands are free to swing it.
+    // Where the last click aimed the item, until the hands are free to use it.
     private Vector2? _clickAim;
 
     /// <summary>The nearest thing that can be picked with bare hands.</summary>
@@ -50,7 +52,7 @@ public class Handwork(
         Gatherable = forest.FindGatherable(hero.Feet, GatherReach);
         TileTarget = item is { NeedsTile: true } && pointer is { } point ? FindTiles(item, point) : null;
 
-        if (item is not { IsTool: true })
+        if (item is not ({ IsTool: true } or { IsPlaceable: true }))
             _clickAim = null;
         else if (isUsePressed)
             _clickAim = pointer;
@@ -64,6 +66,8 @@ public class Handwork(
             Eat(item);
         else if (item is { IsTool: true } && (_clickAim ?? (isUseDown ? pointer : null)) is { } aim)
             Swing(item, aim);
+        else if (item is { IsPlaceable: true } && _clickAim is { } place)
+            Place(item, place);
     }
 
     private TileTarget FindTiles(Item item, Vector2 aim)
@@ -71,23 +75,26 @@ public class Handwork(
         if (item.CanTill && forest.FindPlant(hero.Feet, aim, SwingReach) is { } plant)
             return new TileTarget(TileGrid.GetArea(TileGrid.GetTile(plant.Root)), true);
 
-        var tile = TileGrid.GetTile(aim);
+        var area = TileGrid.GetBlock(aim, item.Places?.Size ?? new Point(1));
 
-        return new TileTarget(TileGrid.GetArea(tile), item.CanTill ? CanTill(tile) : CanPlaceOn(tile));
+        return new TileTarget(area, item.CanTill ? CanTill(TileGrid.GetTile(aim)) : CanPlaceOn(area));
     }
 
     private bool CanTill(Point tile)
     {
         var area = TileGrid.GetArea(tile);
 
-        return GetDistance(area) <= TillReach && !farmland.IsTilled(tile) && !forest.Occupies(area);
+        return GetDistance(area) <= TillReach && !farmland.IsTilled(tile) && IsFree(area);
     }
 
-    private bool CanPlaceOn(Point tile)
+    private bool CanPlaceOn(Rectangle area)
     {
-        var area = TileGrid.GetArea(tile);
+        return GetDistance(area) <= PlaceReach && !hero.StandsOn(area) && !farmland.Overlaps(area) && IsFree(area);
+    }
 
-        return GetDistance(area) <= PlaceReach && !hero.StandsOn(area) && !forest.Occupies(area);
+    private bool IsFree(Rectangle area)
+    {
+        return !forest.Occupies(area) && !structures.Occupies(area);
     }
 
     private float GetDistance(Rectangle area)
@@ -99,12 +106,35 @@ public class Handwork(
     {
         _clickAim = null;
 
-        if (!tool.CanTill)
-            Strike(tool, forest.FindSolid(hero, aim, SwingReach), aim);
-        else if (forest.FindPlant(hero.Feet, aim, SwingReach) is { } plant)
-            Strike(tool, plant, aim);
-        else
+        if (tool.CanTill && forest.FindPlant(hero.Feet, aim, SwingReach) is { } plant)
+            Strike(tool, plant.Root - hero.Feet, () => harvesting.Hit(plant, tool, hero.Feet));
+        else if (tool.CanTill)
             Till(tool, TileGrid.GetTile(aim));
+        else if (structures.Find(hero, aim, SwingReach) is { } structure)
+            Strike(tool, structure.Middle - hero.Feet, () => harvesting.Hit(structure, tool, hero.Feet));
+        else if (forest.FindSolid(hero, aim, SwingReach) is { } prop)
+            Strike(tool, prop.Root - hero.Feet, () => harvesting.Hit(prop, tool, hero.Feet));
+        else
+            Strike(tool, aim - hero.Center, () => { });
+    }
+
+    private void Place(Item item, Vector2 aim)
+    {
+        _clickAim = null;
+
+        var area = TileGrid.GetBlock(aim, item.Places.Size);
+
+        if (!CanPlaceOn(area))
+            return;
+
+        hero.Perform(Motion.Gather, Directions.Along(area.Center.ToVector2() - hero.Feet), () =>
+        {
+            if (!backpack.TryTake(item))
+                return;
+
+            ClearGrass(area);
+            structures.Place(item, area);
+        });
     }
 
     private void Till(Item hoe, Point tile)
@@ -121,22 +151,22 @@ public class Handwork(
         {
             farmland.Till(tile);
             particles.Scatter(ParticleStyle.Chip, Farmland.Clods, SoilClodCount, middle, 1f, new Vector2(TileGrid.TileSize / 2f, 1f));
-
-            if (tallGrass.Clear(area))
-                drops.Scatter(new ItemStack(ItemCatalog.Fibre, 1), middle);
+            ClearGrass(area);
         });
     }
 
-    private void Strike(Item tool, Prop? target, Vector2 aim)
+    private void ClearGrass(Rectangle area)
     {
-        var way = target is { } prop ? prop.Root - hero.Feet : aim - hero.Center;
+        if (tallGrass.Clear(area))
+            drops.Scatter(new ItemStack(ItemCatalog.Fibre, 1), area.Center.ToVector2());
+    }
 
+    /// <param name="way">Where the hero turns to.</param>
+    /// <param name="hit">What the blow does when it lands.</param>
+    private void Strike(Item tool, Vector2 way, Action hit)
+    {
         hunger.Work();
-        hero.Perform(tool.Use, Directions.Along(way), () =>
-        {
-            if (target is { } hit)
-                harvesting.Hit(hit, tool, hero.Feet);
-        });
+        hero.Perform(tool.Use, Directions.Along(way), hit);
     }
 
     private void Eat(Item food)
