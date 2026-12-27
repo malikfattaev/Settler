@@ -200,6 +200,17 @@
 /processorParam:TextureFormat=Color
 /build:Light/Clouds.png
 
+#begin Light/Glow.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Light/Glow.png
+
 #begin Nature/Birch.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -221,6 +232,28 @@
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
 /build:Nature/Bush.png
+
+#begin Nature/Campfire.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Nature/Campfire.png
+
+#begin Nature/CampfireFlame.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Nature/CampfireFlame.png
 
 #begin Nature/Oak.png
 /importer:TextureImporter
