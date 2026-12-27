@@ -60,11 +60,12 @@ public class Structures(ContentManager content, Particles particles)
     }
 
     /// <summary>The thing a blow lands on: within reach and in the direction of the aim, or right under it.</summary>
-    public Structure Find(Hero hero, Vector2 aim, float reach)
+    /// <param name="isExact">Whether only the thing right under the aim counts.</param>
+    public Structure Find(Hero hero, Vector2 aim, float reach, bool isExact)
     {
         return _structures
             .Where(structure => Aiming.GetGap(structure.Base, hero.Feet) <= reach)
-            .Where(structure => structure.Contains(aim) || Aiming.IsAimedAt(structure.Base, hero, aim))
+            .Where(structure => structure.Contains(aim) || !isExact && Aiming.IsAimedAt(structure.Base, hero, aim))
             .MinBy(structure => Vector2.Distance(structure.Middle, aim));
     }
 

@@ -6,10 +6,11 @@ namespace Settler;
 /// <param name="EffectFrame">Frame at which the tool hits, or the thing is picked or eaten.</param>
 /// <param name="ReadyFrame">Frame at which the next motion can start. The rest only plays if nothing follows.</param>
 /// <param name="CanWalkAway">Whether walking stops the motion before its effect.</param>
-public record Motion(string Sheet, float FrameDuration, int EffectFrame, int ReadyFrame, bool CanWalkAway = false)
+/// <param name="HasLayers">Whether there are sheets of the body without legs, for doing it on the move.</param>
+public record Motion(string Sheet, float FrameDuration, int EffectFrame, int ReadyFrame, bool CanWalkAway = false, bool HasLayers = false)
 {
-    public static readonly Motion Chop = new("Chop", 1f / 32f, 10, 16);
-    public static readonly Motion Smash = new("Smash", 1f / 30f, 7, 12);
+    public static readonly Motion Chop = new("Chop", 1f / 32f, 10, 16, HasLayers: true);
+    public static readonly Motion Smash = new("Smash", 1f / 30f, 7, 12, HasLayers: true);
     public static readonly Motion Mine = new("Mine", 1f / 32f, 10, 16);
     public static readonly Motion Till = new("Till", 1f / 36f, 8, 16);
     public static readonly Motion EatCan = new("EatCan", 1f / 14f, 18, 22, CanWalkAway: true);

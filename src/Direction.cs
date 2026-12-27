@@ -33,6 +33,20 @@ public static class Directions
         return Circle[(turn + Circle.Length) % Circle.Length];
     }
 
+    /// <summary>The direction turned clockwise by the given number of eighths of a circle.</summary>
+    public static Direction Turn(this Direction direction, int eighths)
+    {
+        return Circle[(Array.IndexOf(Circle, direction) + eighths + Circle.Length) % Circle.Length];
+    }
+
+    /// <summary>Eighths of a circle from one direction to another, clockwise. From -3 to 4.</summary>
+    public static int GetTurn(Direction from, Direction to)
+    {
+        var turn = (Array.IndexOf(Circle, to) - Array.IndexOf(Circle, from) + Circle.Length) % Circle.Length;
+
+        return turn > Circle.Length / 2 ? turn - Circle.Length : turn;
+    }
+
     /// <summary>One step in the direction on the screen.</summary>
     public static Vector2 ToVector(this Direction direction)
     {

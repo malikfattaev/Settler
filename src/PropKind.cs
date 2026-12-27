@@ -92,6 +92,14 @@ public class PropKind
         return new Rectangle((root - _origin).ToPoint(), _size).Contains(point);
     }
 
+    /// <summary>Whether the point is on the solid part of the object: on the trunk if it has a crown, anywhere on the picture if not.</summary>
+    public bool ContainsSolidPart(Vector2 point, Vector2 root)
+    {
+        var isOnTrunk = MathF.Abs(point.X - root.X) <= Footprint.X && !Covers(new Rectangle(point.ToPoint(), new Point(1)), root);
+
+        return Contains(point, root) && (!HasCrown || isOnTrunk);
+    }
+
     /// <param name="lean">From -1, all the way to the left, to 1, all the way to the right.</param>
     /// <param name="angle">Turn around the root, clockwise in radians.</param>
     public void Draw(SpriteBatch spriteBatch, Vector2 root, int variant, float lean, float angle, Color color, float layerDepth)

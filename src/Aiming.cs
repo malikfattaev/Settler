@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 
 namespace Settler;
@@ -15,6 +16,13 @@ public static class Aiming
     public static float GetGap(Oval thing, Vector2 feet)
     {
         return ((thing.Center - feet) * new Vector2(1f, DepthStretch)).Length() - thing.Radii.X;
+    }
+
+    /// <summary>Whether one way goes inside the arc around another.</summary>
+    /// <param name="arc">Full width of the arc, in degrees.</param>
+    public static bool IsWithin(Vector2 way, Vector2 middle, float arc)
+    {
+        return Vector2.Dot(way, middle) >= MathF.Cos(MathHelper.ToRadians(arc / 2f)) * way.Length() * middle.Length();
     }
 
     /// <summary>Whether the aim is on the side of the thing, seen from the body or from the feet of the hero.</summary>

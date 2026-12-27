@@ -12,6 +12,9 @@ public class Hero
     private const float WalkSpeed = 45f;
     private const float RunSpeed = 100f;
 
+    // Share of the speed left while the hero swings a weapon on the move.
+    private const float SwingSpeedShare = 0.6f;
+
     // Below this speed the hero stands, for example when something blocks the way.
     private const float MinStrideSpeed = 5f;
 
@@ -31,6 +34,13 @@ public class Hero
 
     private const float ThroughLeavesOpacity = 0.5f;
 
+    // How far down the body sinks in every frame of a step, repeated for the other foot.
+    private static readonly int[] WalkBob = [0, 1, 0, -1];
+    private static readonly int[] RunBob = [0, 1, -1, -2];
+
+    // Parts of the hero drawn separately are that much farther from the viewer than the ones over them.
+    private const float LayerStep = 0.00001f;
+
     private static readonly Point FrameSize = new(64, 64);
     private static readonly Vector2 FeetOrigin = new(32, 58);
     private static readonly Vector2 FeetToCenter = new(0, -25);
@@ -48,6 +58,8 @@ public class Hero
     private readonly Animation _crouchIdle;
     private readonly Animation _crouchWalk;
     private readonly Animation _crouchDown;
+    private readonly Animation _walkLegs;
+    private readonly Animation _runLegs;
     private readonly Performer _performer;
 
     private Animation _animation;
@@ -69,6 +81,9 @@ public class Hero
         _crouchWalk = new Animation(content.Load<Texture2D>("Hero/CrouchWalk"), FrameSize, FeetOrigin, CrouchStep);
         _crouchDown = new Animation(content.Load<Texture2D>("Hero/CrouchDown"), FrameSize, FeetOrigin, CrouchDuration);
 
+        _walkLegs = new Animation(content.Load<Texture2D>("Hero/WalkLegs"), FrameSize, FeetOrigin, WalkStep);
+        _runLegs = new Animation(content.Load<Texture2D>("Hero/RunLegs"), FrameSize, FeetOrigin, RunStep);
+
         _performer = new Performer(content);
 
         _animation = _idle;
@@ -85,6 +100,9 @@ public class Hero
     public Direction Direction => _direction;
 
     public bool IsRunning { get; private set; }
+
+    /// <summary>Whether the player makes the hero go somewhere.</summary>
+    public bool IsMoving { get; private set; }
 
     /// <summary>Whether the hands are free to start something.</summary>
     public bool IsReady => _performer.IsReady;
@@ -110,10 +128,11 @@ public class Hero
 
     /// <summary>Turns the hero and starts the motion.</summary>
     /// <param name="effect">Called when the motion reaches its effect frame.</param>
-    public void Perform(Motion motion, Direction direction, Action effect)
+    /// <param name="canMove">Whether the hero can walk meanwhile.</param>
+    public void Perform(Motion motion, Direction direction, Action effect, bool canMove = false)
     {
         _direction = direction;
-        _performer.Start(motion, effect);
+        _performer.Start(motion, effect, canMove);
     }
 
     public void Update(float elapsed, Obstacles obstacles)
@@ -121,7 +140,10 @@ public class Hero
         _performer.Update(elapsed);
 
         var movement = ReadMovement();
-        var isMoving = movement != Vector2.Zero && _performer.TryLeave();
+        var isSwinging = _performer.CanMove && !_performer.IsReady;
+        var isMoving = movement != Vector2.Zero && (isSwinging || _performer.TryLeave());
+
+        IsMoving = movement != Vector2.Zero;
 
         IsRunning = isMoving && Food.Value > 0 && (PhysicalKeyboard.IsKeyDown(Key.LeftShift) || PhysicalKeyboard.IsKeyDown(Key.RightShift));
         var isCrouching = !IsRunning && !_performer.IsActive && PhysicalKeyboard.IsKeyDown(Key.C);
@@ -129,12 +151,17 @@ public class Hero
         UpdateCrouchDepth(elapsed, isCrouching);
 
         var speed = IsRunning ? RunSpeed : isCrouching ? CrouchSpeed : WalkSpeed;
+
+        if (isSwinging)
+            speed *= SwingSpeedShare;
+
         var targetVelocity = isMoving ? Vector2.Normalize(movement) * speed : Vector2.Zero;
 
         _velocity = Approach(_velocity, targetVelocity, Acceleration * elapsed);
         Move(elapsed, obstacles);
 
-        if (isMoving)
+        // The body stays turned to the blow, wherever the legs go.
+        if (isMoving && !isSwinging)
             Turn(Directions.Along(movement), elapsed);
 
         if (Speed < MinStrideSpeed)
@@ -151,7 +178,9 @@ public class Hero
         }
 
         var advance = IsResting(_animation) ? elapsed : _velocity.Length() * elapsed;
-        _progress = (_progress + advance / _animation.Length) % 1f;
+
+        _progress += isSwinging && GetStride().IsBackwards ? -advance / _animation.Length : advance / _animation.Length;
+        _progress -= MathF.Floor(_progress);
     }
 
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
@@ -179,7 +208,9 @@ public class Hero
 
     private void Draw(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
     {
-        if (_performer.IsActive)
+        if (_performer.CanMove && Speed >= MinStrideSpeed)
+            DrawOnTheMove(spriteBatch, position, direction, color, layerDepth);
+        else if (_performer.IsActive)
             _performer.Draw(spriteBatch, position, direction, color, layerDepth);
         else
             DrawBody(spriteBatch, position, direction, color, layerDepth);
@@ -192,6 +223,28 @@ public class Hero
         var progress = isChangingPose ? _crouchDepth : _progress;
 
         animation.Draw(spriteBatch, position, direction, progress, color, layerDepth);
+    }
+
+    /// <summary>The body does its work over the walking legs.</summary>
+    private void DrawOnTheMove(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
+    {
+        var isRunning = _animation == _run;
+        var bob = isRunning ? RunBob : WalkBob;
+        var step = (int)(_progress * bob.Length * 2f) % bob.Length;
+        var body = position + new Vector2(0f, bob[step]);
+
+        _performer.DrawBehindLegs(spriteBatch, body, direction, color, MathF.Max(0f, layerDepth - LayerStep * 2f));
+        (isRunning ? _runLegs : _walkLegs).Draw(spriteBatch, position, GetStride().Legs, _progress, color, MathF.Max(0f, layerDepth - LayerStep));
+        _performer.DrawOverLegs(spriteBatch, body, direction, color, layerDepth);
+    }
+
+    /// <summary>Where the legs point while the body is turned to the blow. The waist does not turn far, so the hero steps sideways and backwards.</summary>
+    private (Direction Legs, bool IsBackwards) GetStride()
+    {
+        var turn = Directions.GetTurn(_direction, Directions.Along(_velocity));
+        var isBackwards = Math.Abs(turn) > 2;
+
+        return (_direction.Turn(isBackwards ? -Math.Sign(turn) * (4 - Math.Abs(turn)) : Math.Sign(turn) * Math.Min(1, Math.Abs(turn))), isBackwards);
     }
 
     private void Move(float elapsed, Obstacles obstacles)

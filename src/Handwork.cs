@@ -13,6 +13,7 @@ public class Handwork(
     TallGrass tallGrass,
     Farmland farmland,
     Structures structures,
+    Combat combat,
     Harvesting harvesting,
     Particles particles,
     Drops drops)
@@ -128,16 +129,25 @@ public class Handwork(
     {
         _clickAim = null;
 
+        var way = aim - hero.Center;
+
+        // On the move the hero stops only for what is right under the pointer.
+        var isExact = hero.IsMoving;
+
         if (tool.CanTill && forest.FindPlant(hero.Feet, aim, SwingReach) is { } plant)
             Strike(tool, plant.Root - hero.Feet, () => harvesting.Hit(plant, tool, hero.Feet));
         else if (tool.CanTill)
             Till(tool, TileGrid.GetTile(aim));
-        else if (structures.Find(hero, aim, SwingReach) is { } structure)
+        else if (tool.Weapon is { } weapon && combat.HasTarget(weapon, hero.Feet, way))
+            Fight(tool, way);
+        else if (structures.Find(hero, aim, SwingReach, isExact) is { } structure)
             Strike(tool, structure.Middle - hero.Feet, () => harvesting.Hit(structure, tool, hero.Feet));
-        else if (forest.FindSolid(hero, aim, SwingReach) is { } prop)
+        else if (forest.FindSolid(hero, aim, SwingReach, isExact) is { } prop)
             Strike(tool, prop.Root - hero.Feet, () => harvesting.Hit(prop, tool, hero.Feet));
+        else if (tool.Weapon is not null)
+            Fight(tool, way);
         else
-            Strike(tool, aim - hero.Center, () => { });
+            Strike(tool, way, () => { });
     }
 
     private void Place(Item item, Vector2 aim)
@@ -189,6 +199,13 @@ public class Handwork(
     {
         hunger.Work();
         hero.Perform(tool.Use, Directions.Along(way), hit);
+    }
+
+    /// <summary>Swings a weapon without stopping.</summary>
+    private void Fight(Item tool, Vector2 way)
+    {
+        hunger.Work();
+        hero.Perform(tool.Use, Directions.Along(way), () => combat.Strike(tool.Weapon, hero.Feet, way), canMove: true);
     }
 
     private void Eat(Item food)

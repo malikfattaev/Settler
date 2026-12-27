@@ -109,10 +109,13 @@ public class Forest
 
     /// <summary>The solid object a blow lands on: within reach and in the direction of the aim, or right under it.</summary>
     /// <param name="aim">Point of the world the hero aims at.</param>
-    public Prop? FindSolid(Hero hero, Vector2 aim, float reach)
+    /// <param name="isExact">Whether only the object right under the aim counts.</param>
+    public Prop? FindSolid(Hero hero, Vector2 aim, float reach, bool isExact)
     {
         return GetPropsNear(hero.Feet, reach)
-            .Where(prop => prop.Kind.IsSolid && (prop.Kind.Contains(aim, prop.Root) || Aiming.IsAimedAt(prop.Base, hero, aim)))
+            .Where(prop => prop.Kind.IsSolid && (isExact
+                ? prop.Kind.ContainsSolidPart(aim, prop.Root)
+                : prop.Kind.Contains(aim, prop.Root) || Aiming.IsAimedAt(prop.Base, hero, aim)))
             .OrderBy(prop => Vector2.Distance(prop.Root, aim))
             .Cast<Prop?>()
             .FirstOrDefault();

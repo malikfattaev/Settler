@@ -15,27 +15,44 @@ public class Performer
 
     private readonly Dictionary<Motion, Animation> _animations;
 
+    // The body without legs: what is behind them and what is over them.
+    private readonly Dictionary<Motion, Animation> _behindLegs;
+    private readonly Dictionary<Motion, Animation> _overLegs;
+
     private Motion _motion;
     private Action _effect;
     private float _time;
+
+    private bool _canMove;
 
     // How long the hero still can't start a new motion after leaving the last one early.
     private float _rest;
 
     public Performer(ContentManager content)
     {
-        _animations = Motion.All.ToDictionary(
+        var layered = Motion.All.Where(motion => motion.HasLayers).ToArray();
+
+        _animations = Load(Motion.All);
+        _behindLegs = Load(layered, "Behind");
+        _overLegs = Load(layered, "Over");
+
+        Dictionary<Motion, Animation> Load(Motion[] motions, string layer = "") => motions.ToDictionary(
             motion => motion,
-            motion => new Animation(content.Load<Texture2D>($"Hero/{motion.Sheet}"), FrameSize, FeetOrigin, motion.FrameDuration));
+            motion => new Animation(content.Load<Texture2D>($"Hero/{motion.Sheet}{layer}"), FrameSize, FeetOrigin, motion.FrameDuration));
     }
 
     public bool IsActive => _motion is not null;
 
+    /// <summary>Whether the legs are free to walk while the hands are busy.</summary>
+    public bool CanMove => IsActive && _canMove;
+
     public bool IsReady => IsActive ? _time >= _motion.ReadyFrame * _motion.FrameDuration : _rest <= 0f;
 
     /// <param name="effect">Called when the motion reaches its effect frame.</param>
-    public void Start(Motion motion, Action effect)
+    /// <param name="canMove">Whether the legs can walk meanwhile. Only for motions with layers.</param>
+    public void Start(Motion motion, Action effect, bool canMove)
     {
+        _canMove = canMove;
         _motion = motion;
         _effect = effect;
         _time = 0f;
@@ -80,7 +97,22 @@ public class Performer
 
     public void Draw(SpriteBatch spriteBatch, Vector2 feet, Direction direction, Color color, float layerDepth)
     {
-        var animation = _animations[_motion];
+        Draw(_animations, spriteBatch, feet, direction, color, layerDepth);
+    }
+
+    public void DrawBehindLegs(SpriteBatch spriteBatch, Vector2 feet, Direction direction, Color color, float layerDepth)
+    {
+        Draw(_behindLegs, spriteBatch, feet, direction, color, layerDepth);
+    }
+
+    public void DrawOverLegs(SpriteBatch spriteBatch, Vector2 feet, Direction direction, Color color, float layerDepth)
+    {
+        Draw(_overLegs, spriteBatch, feet, direction, color, layerDepth);
+    }
+
+    private void Draw(Dictionary<Motion, Animation> animations, SpriteBatch spriteBatch, Vector2 feet, Direction direction, Color color, float layerDepth)
+    {
+        var animation = animations[_motion];
 
         animation.Draw(spriteBatch, feet, direction, _time / animation.Length, color, layerDepth);
     }

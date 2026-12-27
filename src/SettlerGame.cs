@@ -24,6 +24,7 @@ public class SettlerGame : Game
     private Forest _forest;
     private Structures _structures;
     private Obstacles _obstacles;
+    private Combat _combat;
     private Hero _hero;
     private Shadows _shadows;
     private DayCycle _dayCycle;
@@ -77,10 +78,11 @@ public class SettlerGame : Game
         _particles = new Particles(Content);
         _structures = new Structures(Content, _particles);
         _obstacles = new Obstacles(_forest, _structures);
+        _combat = new Combat();
         _drops = new Drops(Content, backpack);
         _harvesting = new Harvesting(_forest, _structures, _particles, _drops);
         _hunger = new Hunger(_hero);
-        _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _farmland, _structures, _harvesting, _particles, _drops);
+        _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _farmland, _structures, _combat, _harvesting, _particles, _drops);
         _interface = new GameInterface(Content, _spriteBatch, _hero, backpack, _settings, _dayCycle);
 
         FitToScreen();
