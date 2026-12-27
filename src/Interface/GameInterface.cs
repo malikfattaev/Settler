@@ -52,6 +52,9 @@ public class GameInterface
 
     public bool IsUseDown => _isHoldingWorld && PointerOverWorld is not null;
 
+    /// <summary>Whether the button that touches things whatever is in the hands has just gone down over the world.</summary>
+    public bool IsTouchPressed => _pointer.IsRightPressed && PointerOverWorld is not null;
+
     /// <summary>The open backpack always shows the cursor, its slots and buttons are for the mouse.</summary>
     public bool IsCursorVisible => _settings.IsCursorOn || IsBackpackOpen;
 

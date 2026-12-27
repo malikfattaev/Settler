@@ -11,5 +11,6 @@ public record ParticleStyle(int Shape, float Speed, float Lift, float Gravity, f
 {
     public static readonly ParticleStyle Chip = new(0, 60f, 110f, 380f, 400f, 0f, 0.8f);
     public static readonly ParticleStyle Spark = new(6, 7f, 46f, 9f, 0f, 16f, 1.5f);
+    public static readonly ParticleStyle Smoke = new(9, 9f, 46f, 14f, 0f, 12f, 1.7f);
     public static readonly ParticleStyle Leaf = new(3, 26f, 24f, 90f, 30f, 14f, 2.6f);
 }

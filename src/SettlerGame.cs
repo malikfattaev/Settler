@@ -107,7 +107,7 @@ public class SettlerGame : Game
 
         // The hero goes first: the next blow starts in the same frame in which the last one ends.
         _hero.Update(elapsed, _obstacles);
-        _handwork.Update(pointer, _interface.IsUsePressed, _interface.IsUseDown);
+        _handwork.Update(pointer, _interface.IsUsePressed, _interface.IsUseDown, _interface.IsTouchPressed);
         _hunger.Update(elapsed);
         _harvesting.Update(elapsed);
         _drops.Update(elapsed, _hero);

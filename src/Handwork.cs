@@ -17,9 +17,10 @@ public class Handwork(
     Particles particles,
     Drops drops)
 {
-    // How far from the feet things can be hit and picked.
+    // How far from the feet things can be hit, picked and lit.
     private const float SwingReach = 32f;
     private const float GatherReach = 20f;
+    private const float FireReach = 44f;
 
     // How far from the feet the middle of a tile can be to till it or to place something on it.
     private const float TillReach = 48f;
@@ -36,6 +37,9 @@ public class Handwork(
     // Where the last click aimed the item, until the hands are free to use it.
     private Vector2? _clickAim;
 
+    // The fire that the last click was on, until the hands are free to light it or put it out.
+    private Structure _clickedFire;
+
     /// <summary>The nearest thing that can be picked with bare hands.</summary>
     public Prop? Gatherable { get; private set; }
 
@@ -45,9 +49,25 @@ public class Handwork(
     /// <param name="pointer">Point of the world under the pointer, or nothing if the interface is under it.</param>
     /// <param name="isUsePressed">Whether the button that uses the item went down.</param>
     /// <param name="isUseDown">Whether the button is held.</param>
-    public void Update(Vector2? pointer, bool isUsePressed, bool isUseDown)
+    /// <param name="isTouchPressed">Whether the button that touches things whatever is in the hands went down.</param>
+    public void Update(Vector2? pointer, bool isUsePressed, bool isUseDown, bool isTouchPressed)
     {
         var item = backpack.Selected?.Item;
+        var fireplace = pointer is { } spot ? structures.FindFireplace(hero, spot, FireReach) : null;
+
+        structures.Highlight(fireplace);
+
+        if (fireplace is not null && isTouchPressed)
+            _clickedFire = fireplace;
+
+        // Any item but the one that takes the fireplace apart leaves the click to the fire.
+        if (fireplace is not null && item?.Breaks != fireplace.Kind.Material)
+        {
+            if (isUsePressed)
+                _clickedFire = fireplace;
+
+            (pointer, isUsePressed, isUseDown) = (null, false, false);
+        }
 
         Gatherable = forest.FindGatherable(hero.Feet, GatherReach);
         TileTarget = item is { NeedsTile: true } && pointer is { } point ? FindTiles(item, point) : null;
@@ -60,7 +80,9 @@ public class Handwork(
         if (!hero.IsReady)
             return;
 
-        if (PhysicalKeyboard.IsKeyDown(Key.F))
+        if (_clickedFire is not null)
+            ToggleFire();
+        else if (PhysicalKeyboard.IsKeyDown(Key.F))
             Gather();
         else if (item is { IsFood: true } && isUsePressed)
             Eat(item);
@@ -180,6 +202,14 @@ public class Handwork(
             if (backpack.TryTake(food))
                 hunger.Eat(food.Nutrition);
         });
+    }
+
+    private void ToggleFire()
+    {
+        var fireplace = _clickedFire;
+
+        _clickedFire = null;
+        hero.Perform(Motion.Gather, Directions.Along(fireplace.Middle - hero.Feet), () => structures.ToggleFire(fireplace));
     }
 
     private void Gather()

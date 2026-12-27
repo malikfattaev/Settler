@@ -8,36 +8,32 @@ namespace Settler;
 /// <summary>A thing that the hero has placed on the ground.</summary>
 /// <param name="item">What it was before and turns into when it is taken apart.</param>
 /// <param name="area">Tiles it stands on.</param>
-/// <param name="flames">Nothing if it does not burn.</param>
-public class Structure(Item item, Rectangle area, Texture2D picture, Texture2D flames)
+/// <param name="sheet">Its picture. Things that can burn have a second one next to it, with embers.</param>
+/// <param name="flames">Nothing if it can't burn.</param>
+public class Structure(Item item, Rectangle area, Texture2D sheet, Flames flames)
 {
     // A placed thing drops from this height.
     private const float DropHeight = 9f;
     private const float DropDuration = 0.12f;
 
-    // The fire starts a bit later and flares up. In seconds.
-    private const float IgnitionDelay = 0.3f;
-    private const float IgnitionDuration = 0.7f;
-    private const float FlareShare = 0.35f;
-
-    private const float FlameFrameDuration = 1f / 14f;
-
-    // Rows of the flames below the middle of their lowest row.
-    private const int FlameMargin = 4;
-
-    // How much the light of the fire trembles.
-    private const float Flicker = 0.05f;
+    // How much brighter a highlighted thing gets, and how fast, in shares per second.
+    private const float HighlightStrength = 0.22f;
+    private const float HighlightSpeed = 9f;
 
     // How a blow jolts it from side to side.
     private const float JoltPush = 200f;
 
     private readonly Spring _jolt = Spring.CreateJolt();
+    private readonly Point _size = new(flames is null ? sheet.Width : sheet.Width / 2, sheet.Height);
 
     private float _age;
+    private float _highlight;
 
     public Item Item => item;
 
     public StructureKind Kind => item.Places;
+
+    public Flames Flames => flames;
 
     public Rectangle Area => area;
 
@@ -51,34 +47,12 @@ public class Structure(Item item, Rectangle area, Texture2D picture, Texture2D f
     /// <summary>Blows taken so far.</summary>
     public int Damage { get; set; }
 
-    /// <summary>How high the flames are: 0 before the fire starts, over 1 while it flares up, then 1.</summary>
-    public float Heat
-    {
-        get
-        {
-            var progress = MathHelper.Clamp((_age - IgnitionDelay) / IgnitionDuration, 0f, 1f);
+    public bool IsHighlighted { get; set; }
 
-            return MathHelper.SmoothStep(0f, 1f, progress) + MathF.Sin(progress * MathHelper.Pi) * FlareShare;
-        }
-    }
-
-    /// <summary>Light of the fire at night.</summary>
-    public Light Light
-    {
-        get
-        {
-            // Waves of different length never repeat together, so the light looks alive.
-            var tremble = 1f + Flicker * (MathF.Sin(_age * 7.3f) + 0.6f * MathF.Sin(_age * 12.7f + 1f) + 0.4f * MathF.Sin(_age * 21.1f + 2f));
-            var strength = Heat * tremble;
-
-            return new Light(Middle, Kind.Fire.LightReach * MathF.Min(1f, Heat) * (0.75f + 0.25f * tremble), Kind.Fire.LightColor * strength);
-        }
-    }
-
-    /// <summary>Whether the picture of the thing takes the point.</summary>
+    /// <summary>Whether the picture of the thing or its fire takes the point.</summary>
     public bool Contains(Vector2 point)
     {
-        return new Rectangle((Middle - Kind.Origin).ToPoint(), picture.Bounds.Size).Contains(point);
+        return new Rectangle((Middle - Kind.Origin).ToPoint(), _size).Contains(point) || flames is not null && flames.Contains(point);
     }
 
     /// <param name="side">-1 to push it to the left, 1 to the right.</param>
@@ -91,36 +65,35 @@ public class Structure(Item item, Rectangle area, Texture2D picture, Texture2D f
     {
         _age += elapsed;
         _jolt.Update(0f, elapsed);
+        _highlight = MathHelper.Clamp(_highlight + (IsHighlighted ? HighlightSpeed : -HighlightSpeed) * elapsed, 0f, 1f);
+        flames?.Update(elapsed);
     }
 
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
-        DrawPicture(spriteBatch, Middle, Color.White, DepthOrder.At(Front, visibleArea));
+        DrawPicture(spriteBatch, 0, Middle, Color.White, DepthOrder.At(Front, visibleArea));
 
-        if (flames is not null)
-            DrawFlames(spriteBatch, DepthOrder.At(Front + Vector2.UnitY, visibleArea));
+        // A colour without opacity is added to the picture instead of covering it.
+        DrawPicture(spriteBatch, 0, Middle, new Color(Color.White * (HighlightStrength * _highlight), 0), DepthOrder.At(Front + Vector2.UnitY * 1.5f, visibleArea));
+
+        if (flames is null)
+            return;
+
+        // The next lines on the ground, to stay in front of the thing itself.
+        DrawPicture(spriteBatch, 1, Middle, Color.White * MathF.Min(1f, flames.Heat), DepthOrder.At(Front + Vector2.UnitY, visibleArea));
+        flames.Draw(spriteBatch, new Vector2(_jolt.Value, 0f), DepthOrder.At(Front + Vector2.UnitY * 2f, visibleArea));
     }
 
     public void DrawShadow(SpriteBatch spriteBatch, Shadows shadows)
     {
-        DrawPicture(spriteBatch, shadows.GetSource(Middle), Color.Black, 0f);
+        DrawPicture(spriteBatch, 0, shadows.GetSource(Middle), Color.Black, 0f);
     }
 
-    private void DrawPicture(SpriteBatch spriteBatch, Vector2 position, Color color, float layerDepth)
+    private void DrawPicture(SpriteBatch spriteBatch, int column, Vector2 position, Color color, float layerDepth)
     {
         var height = DropHeight * MathHelper.Clamp(1f - _age / DropDuration, 0f, 1f);
+        var source = new Rectangle(new Point(column, 0) * _size, _size);
 
-        spriteBatch.Draw(picture, position + new Vector2(_jolt.Value, -height), null, color, 0f, Kind.Origin, 1f, SpriteEffects.None, layerDepth);
-    }
-
-    private void DrawFlames(SpriteBatch spriteBatch, float layerDepth)
-    {
-        var fire = Kind.Fire;
-        var frame = (int)(_age / FlameFrameDuration) % (flames.Width / fire.FrameWidth);
-        var source = new Rectangle(frame * fire.FrameWidth, 0, fire.FrameWidth, flames.Height);
-        var origin = new Vector2(fire.FrameWidth / 2, flames.Height - FlameMargin);
-        var scale = new Vector2(MathF.Min(1f, Heat), Heat);
-
-        spriteBatch.Draw(flames, Middle + fire.Bottom + new Vector2(_jolt.Value, 0f), source, Color.White, 0f, origin, scale, SpriteEffects.None, layerDepth);
+        spriteBatch.Draw(sheet, position + new Vector2(_jolt.Value, -height), source, color, 0f, Kind.Origin, 1f, SpriteEffects.None, layerDepth);
     }
 }
