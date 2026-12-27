@@ -158,15 +158,13 @@ public class Hero
     }
 
     /// <param name="damage">Health it takes away.</param>
-    /// <param name="push">Speed the hero is thrown back with, in pixels per second.</param>
     /// <returns>False if the hero can't be hurt right now.</returns>
-    public bool TryHurt(int damage, Vector2 push)
+    public bool TryHurt(int damage)
     {
         if (!IsUp || _protectionTime > 0f)
             return false;
 
         Health.Change(-damage);
-        _velocity += push;
         _protectionTime = ProtectionDuration;
         _blush.Start();
 

@@ -21,8 +21,8 @@ public class Zombies(ContentManager content, Hero hero, Structures structures, O
     // Real intervals are up to this share shorter or longer.
     private const float IntervalSpread = 0.5f;
 
-    private const float MinSpeed = 27f;
-    private const float MaxSpeed = 38f;
+    private const float MinSpeed = 32f;
+    private const float MaxSpeed = 43f;
 
     // Those who are farther from the hero are lost for good.
     private const float LostDistance = 900f;

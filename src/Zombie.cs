@@ -7,22 +7,24 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Settler;
 
-/// <summary>Shuffles around until it sees the hero, then follows and claws. Keeps away from fires.</summary>
+/// <summary>Shuffles around until it sees the hero, then follows and bites. Keeps away from fires.</summary>
 public class Zombie : IEnemy
 {
     private const int MaxHealth = 100;
 
-    // One blow of its claws.
-    private const int Damage = 14;
-    private const float Push = 130f;
+    // One bite.
+    private const int Damage = 18;
 
-    // Gap to the hero at which it starts a blow, and the longest one at which the blow lands. A quick step back saves the hero.
-    private const float ClawReach = 17f;
+    // How fast blood flies away from the teeth.
+    private const float BloodDrift = 40f;
+
+    // Gap to the hero at which it starts to bite, and the longest one at which the teeth reach. A quick step back saves the hero.
+    private const float BiteReach = 17f;
     private const float HitReach = 24f;
     private const float HitArc = 150f;
 
     // How far it notices the hero, and how far the hero has to get to be forgotten.
-    private const float SightDistance = 190f;
+    private const float SightDistance = 210f;
     private const float ForgetDistance = 330f;
 
     // Share of the speed when it follows nobody.
@@ -32,7 +34,7 @@ public class Zombie : IEnemy
     private const float MinStrideSpeed = 4f;
 
     // Speed change in pixels per second, per second, and speed lost by a thrown body, per second.
-    private const float Acceleration = 160f;
+    private const float Acceleration = 220f;
     private const float Friction = 6f;
 
     // Part of the light of a fire it does not dare to enter, and the width of the edge where it stops.
@@ -57,7 +59,7 @@ public class Zombie : IEnemy
     private const float TurnArc = 62f;
 
     // In seconds.
-    private const float StaggerDuration = 0.35f;
+    private const float StaggerDuration = 0.25f;
     private const float FallDuration = 0.7f;
     private const float LyingDuration = 6f;
     private const float FadeDuration = 1.2f;
@@ -189,8 +191,8 @@ public class Zombie : IEnemy
 
         var isAfraid = fires.Any(fire => Fears(fire, _position));
 
-        if (IsChasing && !isAfraid && _performer.IsReady && Aiming.GetGap(hero.Base, _position) <= ClawReach)
-            Claw(hero);
+        if (IsChasing && !isAfraid && _performer.IsReady && Aiming.GetGap(hero.Base, _position) <= BiteReach)
+            Bite(hero);
 
         var way = KeepFromFires(ChooseWay(elapsed, hero), fires);
 
@@ -246,17 +248,17 @@ public class Zombie : IEnemy
         IsChasing = !hero.IsDead && Vector2.Distance(hero.Feet, _position) < (IsChasing ? ForgetDistance : SightDistance);
     }
 
-    private void Claw(Hero hero)
+    private void Bite(Hero hero)
     {
         var way = hero.Feet - _position;
 
         _direction = Directions.Along(way);
-        _performer.Start(Motion.Claw, () =>
+        _performer.Start(Motion.Bite, () =>
         {
             var isInReach = Aiming.GetGap(hero.Base, _position) <= HitReach && Aiming.IsWithin(hero.Feet - _position, way, HitArc);
 
-            if (isInReach && hero.TryHurt(Damage, way.ToUnit() * Push))
-                _particles.Scatter(ParticleStyle.Chip, HeroBlood, BloodCount, hero.Feet, BloodHeight, BloodSpread, way.ToUnit() * Push * 0.3f);
+            if (isInReach && hero.TryHurt(Damage))
+                _particles.Scatter(ParticleStyle.Chip, HeroBlood, BloodCount, hero.Feet, BloodHeight, BloodSpread, way.ToUnit() * BloodDrift);
         });
     }
 
@@ -265,7 +267,7 @@ public class Zombie : IEnemy
     private Vector2 ChooseWay(float elapsed, Hero hero)
     {
         if (IsChasing)
-            return Aiming.GetGap(hero.Base, _position) > ClawReach ? (hero.Feet - _position).ToUnit() : Vector2.Zero;
+            return Aiming.GetGap(hero.Base, _position) > BiteReach ? (hero.Feet - _position).ToUnit() : Vector2.Zero;
 
         if (_restTime > 0f)
         {
@@ -315,7 +317,7 @@ public class Zombie : IEnemy
 
     private void TurnTo(Vector2 way)
     {
-        // The claws land where they were aimed.
+        // The bite goes where it was aimed.
         if (way != Vector2.Zero && !_performer.IsActive && !Aiming.IsWithin(way, _direction.ToVector(), TurnArc))
             _direction = Directions.Along(way);
     }

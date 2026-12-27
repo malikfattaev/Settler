@@ -585,7 +585,7 @@
 /processorParam:TextureFormat=Color
 /build:Zombie/Chase.png
 
-#begin Zombie/Claw.png
+#begin Zombie/Bite.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -594,7 +594,7 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Zombie/Claw.png
+/build:Zombie/Bite.png
 
 #begin Zombie/Fall.png
 /importer:TextureImporter
