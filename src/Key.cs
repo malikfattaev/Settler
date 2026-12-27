@@ -7,6 +7,7 @@ public enum Key
     C = 6,
     D = 7,
     E = 8,
+    F = 9,
     G = 10,
     H = 11,
     S = 22,

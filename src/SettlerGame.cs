@@ -20,6 +20,11 @@ public class SettlerGame : Game
     private Shadows _shadows;
     private Sunlight _sunlight;
     private TileHighlight _tileHighlight;
+    private Particles _particles;
+    private Drops _drops;
+    private Woodcutting _woodcutting;
+    private Hunger _hunger;
+    private Handwork _handwork;
     private Camera _camera;
     private GameInterface _interface;
     private Point _screenSize;
@@ -55,7 +60,15 @@ public class SettlerGame : Game
         _sunlight = new Sunlight(Content);
         _tileHighlight = new TileHighlight(GraphicsDevice);
         _camera = new Camera(_hero.Center);
-        _interface = new GameInterface(Content, _spriteBatch, _hero, CreateBackpack(), _settings);
+
+        var backpack = CreateBackpack();
+
+        _particles = new Particles(Content);
+        _drops = new Drops(Content, backpack);
+        _woodcutting = new Woodcutting(_forest, _particles, _drops);
+        _hunger = new Hunger(_hero);
+        _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _woodcutting, _particles, _drops);
+        _interface = new GameInterface(Content, _spriteBatch, _hero, backpack, _settings);
 
         FitToScreen();
     }
@@ -76,14 +89,23 @@ public class SettlerGame : Game
 
         _interface.Update(elapsed);
         IsMouseVisible = _interface.IsCursorVisible;
+
+        Vector2? pointer = _interface.PointerOverWorld is { } position ? _camera.ToWorld(position) : null;
+
+        // The hero goes first: the next blow starts in the same frame in which the last one ends.
         _hero.Update(elapsed, _forest);
+        _handwork.Update(pointer, _interface.IsUsePressed, _interface.IsUseDown);
+        _hunger.Update(elapsed);
+        _woodcutting.Update(elapsed);
+        _drops.Update(elapsed, _hero);
+        _particles.Update(elapsed);
         _forest.Update(elapsed, _hero);
         _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);
         _sunlight.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
 
-        var pointer = _settings.IsTileHighlightOn ? _interface.PointerOverWorld : null;
-        _tileHighlight.Update(elapsed, pointer is { } position ? _camera.ToWorld(position) : null, _hero, _forest);
+        _tileHighlight.Update(elapsed, _settings.IsTileHighlightOn ? pointer : null, _hero, _forest);
+        _interface.UpdatePrompt(elapsed, _handwork.Gatherable?.Kind.Yield?.Item, _camera.ToScreen(_hero.HeadTop));
 
         PhysicalKeyboard.EndFrame();
 
@@ -106,6 +128,9 @@ public class SettlerGame : Game
         _spriteBatch.Begin(SpriteSortMode.FrontToBack, samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _tallGrass.Draw(_spriteBatch, visibleArea);
         _forest.Draw(_spriteBatch, visibleArea);
+        _woodcutting.Draw(_spriteBatch, visibleArea);
+        _drops.Draw(_spriteBatch, visibleArea);
+        _particles.Draw(_spriteBatch, visibleArea);
         _hero.Draw(_spriteBatch, visibleArea);
         _hero.DrawThroughLeaves(_spriteBatch, _forest.HeroCover);
         _spriteBatch.End();
@@ -158,6 +183,8 @@ public class SettlerGame : Game
             rasterizerState: RasterizerState.CullNone,
             transformMatrix: Shadows.Projection * transform);
         _forest.DrawShadows(_spriteBatch, visibleArea);
+        _woodcutting.DrawShadows(_spriteBatch);
+        _drops.DrawShadows(_spriteBatch);
         _hero.DrawShadow(_spriteBatch);
         _spriteBatch.End();
 
@@ -167,6 +194,7 @@ public class SettlerGame : Game
             samplerState: SamplerState.PointClamp,
             transformMatrix: transform);
         _forest.Draw(_spriteBatch, visibleArea);
+        _woodcutting.Draw(_spriteBatch, visibleArea);
         _spriteBatch.End();
     }
 }

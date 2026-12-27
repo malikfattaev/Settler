@@ -19,11 +19,15 @@ public class GameInterface
     private readonly Backpack _backpack;
     private readonly GameSettings _settings;
     private readonly GameCursor _cursor;
+    private readonly Prompt _prompt = new();
 
     // Screen pixels in a pixel of the interface. Always whole, so the picture stays sharp.
     private int _scale;
     private Hud _hud;
     private BackpackWindow _backpackWindow;
+
+    // Whether the button was pressed over the world, not over a slot that the pointer has left since then.
+    private bool _isHoldingWorld;
 
     public GameInterface(ContentManager content, SpriteBatch spriteBatch, Hero hero, Backpack backpack, GameSettings settings)
     {
@@ -39,6 +43,11 @@ public class GameInterface
 
     /// <summary>Where the pointer is on the screen, or nothing if the interface is under it.</summary>
     public Point? PointerOverWorld => IsBackpackOpen || _hud.Contains(_pointer.Position) ? null : _pointer.ScreenPosition;
+
+    /// <summary>Whether the button that uses the item in the hands has just gone down over the world.</summary>
+    public bool IsUsePressed => _pointer.IsLeftPressed && PointerOverWorld is not null;
+
+    public bool IsUseDown => _isHoldingWorld && PointerOverWorld is not null;
 
     /// <summary>The open backpack always shows the cursor, its slots and buttons are for the mouse.</summary>
     public bool IsCursorVisible => _settings.IsCursorOn || IsBackpackOpen;
@@ -75,10 +84,23 @@ public class GameInterface
 
         _backpackWindow.Update(elapsed, _pointer);
         _hud.Update(elapsed, _pointer.Position);
+        _isHoldingWorld = IsUsePressed || _isHoldingWorld && _pointer.IsLeftDown && !IsBackpackOpen;
+    }
+
+    /// <summary>Shows what the hero can pick.</summary>
+    /// <param name="item">What it is, or nothing.</param>
+    /// <param name="screenPosition">Point of the screen over the hero.</param>
+    public void UpdatePrompt(float elapsed, Item item, Vector2 screenPosition)
+    {
+        _prompt.Update(elapsed, item, screenPosition / _scale);
     }
 
     public void Draw()
     {
+        Begin(_painter.Snap(_prompt.Anchor));
+        _prompt.Draw(_painter);
+        _spriteBatch.End();
+
         Begin(Vector2.Zero);
         _backpackWindow.DrawShade(_painter);
         _hud.Draw(_painter, _backpackWindow.Visibility);

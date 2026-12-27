@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -29,10 +30,16 @@ public class TallGrass
     // Half size of the area around the feet where tufts are touched.
     private static readonly Vector2 TouchReach = new(24, 15);
 
+    // Half size of the area where tufts are pulled out at once.
+    private static readonly Vector2 PullReach = new(13, 9);
+
     private readonly Texture2D _texture;
     private readonly int _variantCount;
 
     private readonly Sway _sway = new(TouchReach);
+
+    // Tufts pulled out by the hero.
+    private readonly HashSet<Point> _pulled = new();
 
     public TallGrass(ContentManager content)
     {
@@ -53,10 +60,22 @@ public class TallGrass
     /// <summary>Sways the tufts around the feet.</summary>
     public void Update(float elapsed, Vector2 feet, float speed)
     {
-        _sway.Update(elapsed, feet, speed, GetTuftsAround(feet));
+        _sway.Update(elapsed, feet, speed, GetTuftsAround(feet, TouchReach));
     }
 
-    /// <summary>Whether tall grass covers the given place.</summary>
+    /// <summary>Whether there is something to pull out around the given place.</summary>
+    public bool CanPull(Vector2 place)
+    {
+        return GetTuftsAround(place, PullReach).Any();
+    }
+
+    /// <summary>Pulls out the tufts around the given place for good.</summary>
+    public void Pull(Vector2 place)
+    {
+        _pulled.UnionWith(GetTuftsAround(place, PullReach).Select(tuft => tuft.Cell));
+    }
+
+    /// <summary>Whether tall grass covers the given place of the untouched world.</summary>
     public static bool GrowsAt(Vector2 position)
     {
         return Grows(ToCell(position));
@@ -73,7 +92,7 @@ public class TallGrass
             {
                 var cell = new Point(column, row);
 
-                if (Grows(cell))
+                if (Stands(cell))
                     DrawTuft(spriteBatch, cell, visibleArea);
             }
         }
@@ -108,11 +127,16 @@ public class TallGrass
         return Noise.At(cell.X, cell.Y, (int)seed);
     }
 
-    private static IEnumerable<(Point Cell, Vector2 Root)> GetTuftsAround(Vector2 feet)
+    private bool Stands(Point cell)
     {
-        var reach = TouchReach + MaxScatter;
-        var first = ToCell(feet - reach);
-        var last = ToCell(feet + reach);
+        return Grows(cell) && !_pulled.Contains(cell);
+    }
+
+    /// <summary>Tufts rooted in the oval with the given half size.</summary>
+    private IEnumerable<(Point Cell, Vector2 Root)> GetTuftsAround(Vector2 center, Vector2 reach)
+    {
+        var first = ToCell(center - reach - MaxScatter);
+        var last = ToCell(center + reach + MaxScatter);
 
         for (var row = first.Y; row <= last.Y; row++)
         {
@@ -120,7 +144,7 @@ public class TallGrass
             {
                 var cell = new Point(column, row);
 
-                if (Grows(cell))
+                if (Stands(cell) && ((GetRoot(cell) - center) / reach).LengthSquared() < 1f)
                     yield return (cell, GetRoot(cell));
             }
         }
