@@ -3,30 +3,43 @@ using Microsoft.Xna.Framework.Input;
 
 namespace Settler.Interface;
 
-/// <summary>The mouse in the coordinates of the interface.</summary>
+/// <summary>
+/// The mouse in the coordinates of the interface. The position comes straight from the window:
+/// MonoGame counts it from the top of the screen even when the picture starts lower, under the camera notch.
+/// </summary>
 public class Pointer
 {
     private const int WheelNotch = 120;
 
-    private MouseState _current;
-    private MouseState _previous;
+    private Sdl.MouseButtons _buttons;
+    private Sdl.MouseButtons _previousButtons;
+    private int _wheel;
+    private int _previousWheel;
 
     public Point Position { get; private set; }
 
-    public bool IsLeftDown => _current.LeftButton == ButtonState.Pressed;
+    public bool IsLeftDown => _buttons.HasFlag(Sdl.MouseButtons.Left);
 
-    public bool IsLeftPressed => IsLeftDown && _previous.LeftButton == ButtonState.Released;
+    public bool IsLeftPressed => IsPressed(Sdl.MouseButtons.Left);
 
-    public bool IsRightPressed => _current.RightButton == ButtonState.Pressed && _previous.RightButton == ButtonState.Released;
+    public bool IsRightPressed => IsPressed(Sdl.MouseButtons.Right);
 
     /// <summary>Notches the wheel has turned since the last update, positive when scrolling down.</summary>
-    public int WheelSteps => (_previous.ScrollWheelValue - _current.ScrollWheelValue) / WheelNotch;
+    public int WheelSteps => (_previousWheel - _wheel) / WheelNotch;
 
     /// <param name="scale">Screen pixels in a pixel of the interface.</param>
-    public void Update(MouseState state, int scale)
+    public void Update(int scale)
     {
-        _previous = _current;
-        _current = state;
-        Position = new Point(state.X / scale, state.Y / scale);
+        _previousButtons = _buttons;
+        _previousWheel = _wheel;
+
+        _buttons = Sdl.GetMouseState(out var x, out var y);
+        _wheel = Mouse.GetState().ScrollWheelValue;
+        Position = new Point(x, y) / new Point(scale);
+    }
+
+    private bool IsPressed(Sdl.MouseButtons button)
+    {
+        return _buttons.HasFlag(button) && !_previousButtons.HasFlag(button);
     }
 }

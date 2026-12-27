@@ -71,7 +71,7 @@ public class SettlerGame : Game
         if (isEscapePressed || GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed)
             Exit();
 
-        _interface.Update(elapsed, Mouse.GetState());
+        _interface.Update(elapsed);
         _hero.Update(elapsed, _forest);
         _forest.Update(elapsed, _hero);
         _tallGrass.Update(elapsed, _hero.Feet, _hero.Speed);

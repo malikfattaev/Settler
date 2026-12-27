@@ -2,7 +2,6 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 using Settler.Items;
 
 namespace Settler.Interface;
@@ -50,9 +49,9 @@ public class GameInterface
             _backpackWindow.Open();
     }
 
-    public void Update(float elapsed, MouseState mouse)
+    public void Update(float elapsed)
     {
-        _pointer.Update(mouse, _scale);
+        _pointer.Update(_scale);
 
         if (IsBackpackOpen && PhysicalKeyboard.IsKeyPressed(Key.Escape))
             _backpackWindow.Close();
