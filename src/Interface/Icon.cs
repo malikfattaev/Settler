@@ -8,5 +8,12 @@ public enum Icon
     Backpack,
     Book,
     Tile,
-    Cursor
+    Cursor,
+
+    // In the order of the phases of the day.
+    Sunrise,
+    Sun,
+    Sunset,
+    FullMoon,
+    Crescent
 }

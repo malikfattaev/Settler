@@ -81,7 +81,7 @@ public class SettlerGame : Game
         _harvesting = new Harvesting(_forest, _structures, _particles, _drops);
         _hunger = new Hunger(_hero);
         _handwork = new Handwork(_hero, backpack, _hunger, _forest, _tallGrass, _farmland, _structures, _harvesting, _particles, _drops);
-        _interface = new GameInterface(Content, _spriteBatch, _hero, backpack, _settings);
+        _interface = new GameInterface(Content, _spriteBatch, _hero, backpack, _settings, _dayCycle);
 
         FitToScreen();
     }

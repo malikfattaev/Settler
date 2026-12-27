@@ -7,7 +7,9 @@ namespace Settler.Interface;
 /// <summary>The bottom of the screen: health and food, quick slots and buttons.</summary>
 public class Hud
 {
-    private const int Margin = 4;
+    /// <summary>Gap between the panels and the edges of the screen.</summary>
+    public const int Margin = 4;
+
     private const int PanelPadding = 7;
 
     // Block with health and food, as tall as the panel with the quick slots.
