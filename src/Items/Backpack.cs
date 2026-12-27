@@ -9,6 +9,10 @@ public class Backpack
     public const int QuickSlotCount = 6;
     public const int StorageSlotCount = 24;
 
+    // Found items go to the storage, the quick slots are for what the player puts there.
+    private static readonly int[] PickupOrder =
+        [.. Enumerable.Range(QuickSlotCount, StorageSlotCount), .. Enumerable.Range(0, QuickSlotCount)];
+
     private readonly ItemStack?[] _slots = new ItemStack?[QuickSlotCount + StorageSlotCount];
 
     private int _selectedQuickSlot;
@@ -35,6 +39,20 @@ public class Backpack
     public bool HasRoomFor(Item item)
     {
         return _slots.Any(slot => GetRoom(slot, item) > 0);
+    }
+
+    /// <summary>Adds a found item to a stack of the same kind, or puts it into the first empty slot of the storage.</summary>
+    /// <returns>False if there is no room for it.</returns>
+    public bool TryPickUp(Item item)
+    {
+        if (!HasRoomFor(item))
+            return false;
+
+        var slot = PickupOrder.Where(slot => GetRoom(_slots[slot], item) > 0).OrderBy(slot => _slots[slot] is null).First();
+
+        _slots[slot] = new ItemStack(item, (_slots[slot]?.Count ?? 0) + 1);
+
+        return true;
     }
 
     /// <summary>Takes one item away.</summary>

@@ -120,7 +120,7 @@ public class Drops
 
         if (way.Length() <= MathF.Max(step, PickupDistance))
         {
-            drop.IsTaken = _backpack.TryAdd(new ItemStack(drop.Item, 1));
+            drop.IsTaken = _backpack.TryPickUp(drop.Item);
             return;
         }
 
