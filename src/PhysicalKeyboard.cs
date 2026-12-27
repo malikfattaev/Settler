@@ -9,19 +9,12 @@ namespace Settler;
 /// </summary>
 public static class PhysicalKeyboard
 {
-    private const string Sdl = "SDL2";
-
-    private static readonly byte[] PreviousState;
-
-    // SDL keeps this array up to date for as long as the game runs.
     private static readonly IntPtr State;
+    private static readonly byte[] PreviousState;
 
     static PhysicalKeyboard()
     {
-        NativeLibrary.SetDllImportResolver(typeof(PhysicalKeyboard).Assembly, (name, assembly, searchPath) =>
-            name == Sdl ? NativeLibrary.Load(GetSdlFileName(), assembly, searchPath) : IntPtr.Zero);
-
-        State = SDL_GetKeyboardState(out var keyCount);
+        State = Sdl.GetKeyboardState(out var keyCount);
         PreviousState = new byte[keyCount];
     }
 
@@ -41,15 +34,4 @@ public static class PhysicalKeyboard
     {
         Marshal.Copy(State, PreviousState, 0, PreviousState.Length);
     }
-
-    private static string GetSdlFileName()
-    {
-        if (OperatingSystem.IsWindows())
-            return "SDL2.dll";
-
-        return OperatingSystem.IsMacOS() ? "libSDL2-2.0.0.dylib" : "libSDL2-2.0.so.0";
-    }
-
-    [DllImport(Sdl)]
-    private static extern IntPtr SDL_GetKeyboardState(out int keyCount);
 }
