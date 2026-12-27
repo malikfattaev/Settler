@@ -107,11 +107,11 @@ public class Painter
     }
 
     /// <summary>Highlights the slot at the given position.</summary>
-    public void DrawSelection(Vector2 slotPosition)
+    public void DrawSelection(Vector2 slotPosition, float opacity = 1f)
     {
         var overhang = (_selection.Height - _slot.Height) / 2;
 
-        SpriteBatch.Draw(_selection, Snap(slotPosition - new Vector2(overhang)), Color.White * Opacity);
+        SpriteBatch.Draw(_selection, Snap(slotPosition - new Vector2(overhang)), Color.White * (Opacity * opacity));
     }
 
     public void DrawIcon(Icon icon, Point position, float opacity = 1f)

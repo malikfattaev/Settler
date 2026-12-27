@@ -9,12 +9,6 @@ public class Hud
 {
     private const int Margin = 4;
     private const int PanelPadding = 7;
-    private const int ButtonSize = 32;
-    private const int ButtonGap = 4;
-
-    // Height of the shaded lower edge. Pictures are centred on the face above it.
-    private const int ButtonThickness = 2;
-
 
     // Block with health and food, as tall as the panel with the quick slots.
     private const int VitalsWidth = 134;
@@ -35,6 +29,7 @@ public class Hud
     private readonly Backpack _backpack;
     private readonly Rectangle _quickPanel;
     private readonly SlotGrid _quickSlots;
+    private readonly Rectangle _buttonPanel;
     private readonly Rectangle _backpackButton;
     private readonly Rectangle _bookButton;
     private readonly Rectangle _vitalsPanel;
@@ -56,8 +51,12 @@ public class Hud
 
         _quickPanel = new Rectangle(new Point((screenSize.X - panelSize.X) / 2, bottom - panelSize.Y), panelSize);
         _quickSlots = new SlotGrid(_quickPanel.Location + new Point(PanelPadding), 0, Backpack.QuickSlotCount);
-        _bookButton = new Rectangle(screenSize.X - Margin - ButtonSize, bottom - ButtonSize, ButtonSize, ButtonSize);
-        _backpackButton = _bookButton with { X = _bookButton.X - ButtonGap - ButtonSize };
+
+        var buttonPanelWidth = SlotGrid.SlotSize * 2 + SlotGrid.Gap + PanelPadding * 2;
+
+        _buttonPanel = _quickPanel with { X = screenSize.X - Margin - buttonPanelWidth, Width = buttonPanelWidth };
+        _backpackButton = new Rectangle(_buttonPanel.Location + new Point(PanelPadding), new Point(SlotGrid.SlotSize));
+        _bookButton = _backpackButton with { X = _backpackButton.Right + SlotGrid.Gap };
         _vitalsPanel = new Rectangle(Margin, _quickPanel.Y, VitalsWidth, _quickPanel.Height);
         _namedItem = backpack.Selected?.Item;
         _selection = backpack.SelectedQuickSlot;
@@ -107,6 +106,7 @@ public class Hud
         DrawVital(painter, 0, Icon.Heart, _hero.Health, Palette.Health);
         DrawVital(painter, 1, Icon.Food, _hero.Food, Palette.Food);
 
+        painter.DrawPanel(_buttonPanel);
         DrawButton(painter, _backpackButton, Icon.Backpack, _buttonGlow[0], backpackVisibility);
         DrawButton(painter, _bookButton, Icon.Book, _buttonGlow[1], 0f);
 
@@ -118,10 +118,12 @@ public class Hud
         painter.Opacity = 1f;
     }
 
+    /// <param name="activity">How far the button has turned into an active one, from 0 to 1.</param>
     private static void DrawButton(Painter painter, Rectangle area, Icon icon, float glow, float activity)
     {
-        painter.DrawButton(area, glow, activity);
-        painter.DrawIcon(icon, area.Location + new Point((ButtonSize - Painter.IconSize) / 2) - new Point(0, ButtonThickness / 2));
+        painter.DrawSlot(area.Location, glow);
+        painter.DrawSelection(area.Location.ToVector2(), activity);
+        painter.DrawIcon(icon, area.Location + new Point((SlotGrid.SlotSize - Painter.IconSize) / 2));
     }
 
     private void DrawVital(Painter painter, int row, Icon icon, Vital vital, Color color)

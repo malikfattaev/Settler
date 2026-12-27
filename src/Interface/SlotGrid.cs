@@ -7,10 +7,9 @@ namespace Settler.Interface;
 public class SlotGrid(Point origin, int firstSlot, int slotCount)
 {
     public const int SlotSize = 26;
+    public const int Gap = 2;
     public const int Columns = Backpack.QuickSlotCount;
     public const int Width = Columns * SlotSize + (Columns - 1) * Gap;
-
-    private const int Gap = 2;
 
     private readonly Glow _glow = new(slotCount);
 
