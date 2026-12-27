@@ -31,16 +31,17 @@ public class Handwork(
 
     private static readonly Color[] GrassBlades = [new(92, 160, 118), new(126, 190, 140), new(206, 234, 170)];
 
-    private static readonly Color[] SoilClods = [new(205, 164, 125), new(177, 134, 100), new(151, 112, 85)];
-
     // A click in the middle of a swing asks for the next one.
     private bool _isSwingAsked;
+
+    // What the hoe would tear out, if it is aimed at a plant.
+    private Prop? _plant;
 
     /// <summary>The nearest thing that can be picked with bare hands.</summary>
     public Prop? Gatherable { get; private set; }
 
-    /// <summary>Whether the item in the hands is used on tiles. For the rest a tile under the pointer means nothing.</summary>
-    public bool NeedsTile => backpack.Selected?.Item is { NeedsTile: true };
+    /// <summary>Point whose tile the item in the hands would be used on. Nothing if the item is not used on tiles.</summary>
+    public Vector2? TileAim { get; private set; }
 
     /// <param name="pointer">Point of the world under the pointer, or nothing if the interface is under it.</param>
     /// <param name="isUsePressed">Whether the button that uses the item went down.</param>
@@ -50,6 +51,8 @@ public class Handwork(
         var item = backpack.Selected?.Item;
 
         Gatherable = forest.FindGatherable(hero.Feet, GatherReach);
+        _plant = item is { CanTill: true } && pointer is { } aim ? forest.FindPlant(hero.Feet, aim, SwingReach) : null;
+        TileAim = item is { NeedsTile: true } ? _plant?.Root ?? pointer : null;
         _isSwingAsked = item is { IsTool: true } && (_isSwingAsked || isUsePressed);
 
         if (!hero.IsReady)
@@ -63,11 +66,14 @@ public class Handwork(
             Swing(item, pointer);
     }
 
-    /// <summary>Whether the hoe can till the given tile, or anything else can be placed on it.</summary>
+    /// <summary>Whether the hoe can till the given tile or clear it of a plant, or anything else can be placed on it.</summary>
     public bool CanUseOn(Point tile)
     {
         var area = TileGrid.GetArea(tile);
         var distance = Vector2.Distance(area.Center.ToVector2(), hero.Feet);
+
+        if (_plant is { } plant && TileGrid.GetTile(plant.Root) == tile)
+            return true;
 
         if (forest.Occupies(area))
             return false;
@@ -86,10 +92,10 @@ public class Handwork(
 
         hunger.Work();
 
-        if (item.CanTill)
+        if (item.CanTill && _plant is null)
             Till(item, TileGrid.GetTile(aim));
         else
-            Strike(item, aim);
+            Strike(item, _plant ?? forest.FindSolid(hero, aim, SwingReach), aim);
     }
 
     private void Till(Item hoe, Point tile)
@@ -104,16 +110,15 @@ public class Handwork(
                 return;
 
             farmland.Till(tile);
-            particles.Scatter(ParticleStyle.Chip, SoilClods, SoilClodCount, middle, 1f, new Vector2(TileGrid.TileSize / 2f, 1f));
+            particles.Scatter(ParticleStyle.Chip, Farmland.Clods, SoilClodCount, middle, 1f, new Vector2(TileGrid.TileSize / 2f, 1f));
 
             if (tallGrass.Clear(area))
                 drops.Scatter(new ItemStack(ItemCatalog.Fibre, 1), middle);
         });
     }
 
-    private void Strike(Item tool, Vector2 aim)
+    private void Strike(Item tool, Prop? target, Vector2 aim)
     {
-        var target = forest.FindSolid(hero, aim, SwingReach);
         var way = target is { } prop ? prop.Root - hero.Feet : aim - hero.Center;
 
         hero.Perform(tool.Use, Directions.Along(way), () =>
@@ -142,9 +147,9 @@ public class Handwork(
         {
             hero.Perform(Motion.Gather, Directions.Along(prop.Root - hero.Feet), () =>
             {
-                forest.Replace(prop);
+                forest.Replace(prop, prop.Kind.Picked);
 
-                foreach (var stack in prop.Kind.Yield)
+                foreach (var stack in prop.Kind.Pickings)
                     drops.Scatter(stack, prop.Front);
             });
 

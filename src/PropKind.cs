@@ -55,14 +55,19 @@ public class PropKind
     /// <summary>How many blows it takes to break the object. Zero if it can't be broken.</summary>
     public int Toughness { get; init; }
 
-    /// <summary>What the object gives to whoever breaks or picks it.</summary>
+    /// <summary>What the object gives to whoever breaks it.</summary>
     public ItemStack[] Yield { get; init; } = [];
 
-    /// <summary>What stays in place of the object, with the same variants.</summary>
+    /// <summary>What stays in place of the broken object, with the same variants.</summary>
     public PropKind Remains { get; init; }
 
-    /// <summary>Whether bare hands are enough to take what the object gives.</summary>
-    public bool IsGatherable => Yield.Length > 0 && Toughness == 0;
+    /// <summary>What can be taken from the object with bare hands.</summary>
+    public ItemStack[] Pickings { get; init; } = [];
+
+    /// <summary>What the object turns into when everything is picked, with the same variants.</summary>
+    public PropKind Picked { get; init; }
+
+    public bool IsGatherable => Pickings.Length > 0;
 
     /// <summary>Colours of the bits that fly off when the object is hit.</summary>
     public Color[] Chips { get; init; } = [];

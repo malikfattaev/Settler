@@ -6,7 +6,7 @@ using Settler.Items;
 
 namespace Settler;
 
-/// <summary>Breaks trees, rocks and stumps with tools and gives what they are made of.</summary>
+/// <summary>Breaks trees, rocks, stumps and bushes with tools and gives what they are made of.</summary>
 public class Harvesting(Forest forest, Particles particles, Drops drops)
 {
     // How high tools hit.
@@ -29,10 +29,15 @@ public class Harvesting(Forest forest, Particles particles, Drops drops)
     private const float LogDistance = 36f;
     private const float LogSpread = 28f;
 
+    // Soil around the roots of a torn plant and leaves it loses when it drops.
+    private const int RootClodCount = 18;
+    private const int TornLeafCount = 34;
+
     // Blows taken by objects that still stand.
     private readonly Dictionary<Point, int> _damage = [];
 
     private readonly List<FallingTree> _fallingTrees = [];
+    private readonly List<TornPlant> _tornPlants = [];
 
     /// <param name="tool">What the object is hit with. Only the right tool damages it.</param>
     /// <param name="from">Where the one who hits stands.</param>
@@ -56,10 +61,12 @@ public class Harvesting(Forest forest, Particles particles, Drops drops)
         }
 
         _damage.Remove(prop.Cell);
-        forest.Replace(prop);
+        forest.Replace(prop, kind.Remains);
 
         if (kind.HasCrown)
             _fallingTrees.Add(new FallingTree(prop, side));
+        else if (kind.Material == Material.Plant)
+            TearOut(prop, from, side);
         else
             Crumble(prop);
     }
@@ -72,19 +79,32 @@ public class Harvesting(Forest forest, Particles particles, Drops drops)
                 Land(fallingTree);
         }
 
+        foreach (var tornPlant in _tornPlants)
+        {
+            if (tornPlant.Update(elapsed))
+                Land(tornPlant);
+        }
+
         _fallingTrees.RemoveAll(fallingTree => fallingTree.IsGone);
+        _tornPlants.RemoveAll(tornPlant => tornPlant.IsGone);
     }
 
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
         foreach (var fallingTree in _fallingTrees)
             fallingTree.Draw(spriteBatch, visibleArea);
+
+        foreach (var tornPlant in _tornPlants)
+            tornPlant.Draw(spriteBatch, visibleArea);
     }
 
     public void DrawShadows(SpriteBatch spriteBatch)
     {
         foreach (var fallingTree in _fallingTrees)
             fallingTree.DrawShadow(spriteBatch);
+
+        foreach (var tornPlant in _tornPlants)
+            tornPlant.DrawShadow(spriteBatch);
     }
 
     private void ScatterBits(Prop prop, Vector2 from)
@@ -109,6 +129,26 @@ public class Harvesting(Forest forest, Particles particles, Drops drops)
 
         foreach (var stack in prop.Kind.Yield)
             drops.Scatter(stack, prop.Root, radius * 0.5f);
+    }
+
+    /// <summary>Sends the plant flying away from the one who hits.</summary>
+    private void TearOut(Prop plant, Vector2 from, int side)
+    {
+        var way = plant.Root - from;
+
+        _tornPlants.Add(new TornPlant(plant, way == Vector2.Zero ? Vector2.Zero : Vector2.Normalize(way), side));
+        particles.Scatter(ParticleStyle.Chip, plant.Kind.Chips, RootClodCount, plant.Root, 1f, new Vector2(plant.Kind.Footprint.X * 0.6f, 1f));
+    }
+
+    private void Land(TornPlant tornPlant)
+    {
+        var kind = tornPlant.Plant.Kind;
+        var radius = kind.Footprint.X;
+
+        particles.Scatter(ParticleStyle.Leaf, kind.Leaves, TornLeafCount, tornPlant.Ground, kind.Height * 0.4f, new Vector2(radius, kind.Height * 0.4f));
+
+        foreach (var stack in kind.Yield)
+            drops.Scatter(stack, tornPlant.Ground, radius * 0.5f);
     }
 
     private void Land(FallingTree fallingTree)

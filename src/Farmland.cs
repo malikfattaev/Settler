@@ -11,6 +11,9 @@ namespace Settler;
 /// </summary>
 public class Farmland
 {
+    /// <summary>Colours of the clods of soil that fly off the ground.</summary>
+    public static readonly Color[] Clods = [new(205, 164, 125), new(177, 134, 100), new(151, 112, 85)];
+
     private const int QuarterSize = TileGrid.TileSize / 2;
 
     // Kept apart from the seeds of the grass and the forest.

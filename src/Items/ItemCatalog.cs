@@ -17,7 +17,7 @@ public static class ItemCatalog
     public static readonly Item Chest = new("Chest", 11, IsPlaceable: true);
     public static readonly Item Crowbar = new("Crowbar", 12, StackSize: 1, Use: Motion.Smash);
     public static readonly Item CannedFood = new("Canned food", 13, Use: Motion.EatCan, Nutrition: 40);
-    public static readonly Item Hoe = new("Hoe", 14, StackSize: 1, Use: Motion.Till, CanTill: true);
+    public static readonly Item Hoe = new("Hoe", 14, StackSize: 1, Use: Motion.Till, Breaks: Material.Plant, CanTill: true);
 
     /// <summary>What the hero wakes up with.</summary>
     public static readonly ItemStack[] StarterKit =

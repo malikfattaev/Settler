@@ -16,6 +16,8 @@ public class PropCatalog
     private static readonly Color[] OakLeaves = [new(82, 140, 112), new(126, 181, 129), new(216, 238, 171)];
     private static readonly Color[] BirchLeaves = [new(108, 159, 112), new(159, 201, 133), new(229, 242, 189)];
 
+    private static readonly Color[] BushLeaves = [new(91, 147, 112), new(138, 189, 131), new(223, 240, 178)];
+
     public PropCatalog(ContentManager content)
     {
         Trees =
@@ -25,13 +27,8 @@ public class PropCatalog
             CreateTree("Birch", 104, new Vector2(7, 4), new Rectangle(16, 12, 72, 134), 4, 5, 3, BirchChips, BirchLeaves)
         ];
 
-        var bush = new PropKind(Load("Bush"), 60, new Vector2(18, 6), maxLean: 8) { IsSolid = false };
-        var berryBush = new PropKind(Load("BerryBush"), 60, new Vector2(18, 6), maxLean: 8)
-        {
-            IsSolid = false,
-            Yield = [new ItemStack(ItemCatalog.Berries, 3)],
-            Remains = bush
-        };
+        var bush = CreateBush("Bush");
+        var berryBush = CreateBush("BerryBush", bush, new ItemStack(ItemCatalog.Berries, 3));
         var rock = new PropKind(Load("Rock"), 60, new Vector2(18, 7))
         {
             Material = Material.Stone,
@@ -49,11 +46,26 @@ public class PropCatalog
         LowProps = [bush, bush, berryBush, rock, rock, stump];
         Litter =
         [
-            new PropKind(Load("Twig"), 24, new Vector2(8, 3)) { IsSolid = false, Yield = [new ItemStack(ItemCatalog.Stick, 2)] },
-            new PropKind(Load("Pebbles"), 24, new Vector2(7, 3)) { IsSolid = false, Yield = [new ItemStack(ItemCatalog.Stone, 2)] }
+            new PropKind(Load("Twig"), 24, new Vector2(8, 3)) { IsSolid = false, Pickings = [new ItemStack(ItemCatalog.Stick, 2)] },
+            new PropKind(Load("Pebbles"), 24, new Vector2(7, 3)) { IsSolid = false, Pickings = [new ItemStack(ItemCatalog.Stone, 2)] }
         ];
 
         Texture2D Load(string name) => content.Load<Texture2D>($"Nature/{name}");
+
+        PropKind CreateBush(string name, PropKind picked = null, params ItemStack[] fruit)
+        {
+            return new PropKind(Load(name), 60, new Vector2(18, 6), maxLean: 8)
+            {
+                IsSolid = false,
+                Material = Material.Plant,
+                Toughness = 1,
+                Yield = [new ItemStack(ItemCatalog.Fibre, 4), .. fruit],
+                Pickings = fruit,
+                Picked = picked,
+                Chips = Farmland.Clods,
+                Leaves = BushLeaves
+            };
+        }
 
         PropKind CreateTree(string name, int width, Vector2 footprint, Rectangle crown, int toughness, int logs, int sticks, Color[] chips, Color[] leaves)
         {

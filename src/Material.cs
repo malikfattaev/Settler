@@ -4,5 +4,6 @@ namespace Settler;
 public enum Material
 {
     Wood,
-    Stone
+    Stone,
+    Plant
 }

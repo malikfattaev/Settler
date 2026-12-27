@@ -126,6 +126,19 @@ public class Forest
             .FirstOrDefault();
     }
 
+    /// <summary>The plant the aim points at: at its picture or at the tile it grows on.</summary>
+    public Prop? FindPlant(Vector2 feet, Vector2 aim, float reach)
+    {
+        var tile = TileGrid.GetArea(TileGrid.GetTile(aim));
+
+        return GetPropsNear(feet, reach)
+            .Where(prop => prop.Kind.Material == Material.Plant)
+            .Where(prop => prop.Kind.Contains(aim, prop.Root) || Oval.Overlaps(prop.Root, prop.Kind.Footprint, tile))
+            .OrderBy(prop => Vector2.Distance(prop.Root, aim))
+            .Cast<Prop?>()
+            .FirstOrDefault();
+    }
+
     /// <summary>The nearest thing that can be taken with bare hands.</summary>
     public Prop? FindGatherable(Vector2 feet, float reach)
     {
@@ -136,10 +149,10 @@ public class Forest
             .FirstOrDefault();
     }
 
-    /// <summary>Takes the object away and puts there what remains of it.</summary>
-    public void Replace(Prop prop)
+    /// <param name="remains">What stays in place of the object, or nothing.</param>
+    public void Replace(Prop prop, PropKind remains)
     {
-        _changes[prop.Cell] = prop.Kind.Remains is { } remains ? prop with { Kind = remains } : null;
+        _changes[prop.Cell] = remains is null ? null : prop with { Kind = remains };
         _shaken.Remove(prop.Cell);
     }
 
