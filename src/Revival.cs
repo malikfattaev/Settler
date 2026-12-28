@@ -36,7 +36,7 @@ public class Revival(Hero hero, Structures structures, Obstacles obstacles, Zomb
     private void WakeUp()
     {
         var place = structures.FindNearestFireplace(hero.Feet) is { } fireplace
-            ? fireplace.Middle - new Vector2(fireplace.Kind.Footprint.X + FireGap, 0f)
+            ? fireplace.Middle - new Vector2(fireplace.Footprint.X + FireGap, 0f)
             : _firstPlace;
 
         zombies.Clear();

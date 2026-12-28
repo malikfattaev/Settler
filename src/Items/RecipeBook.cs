@@ -13,6 +13,9 @@ public static class RecipeBook
         new(new(ItemCatalog.Hoe, 1), new ItemStack(ItemCatalog.Stick, 2), new ItemStack(ItemCatalog.Stone, 2), new ItemStack(ItemCatalog.Rope, 1)),
         new(new(ItemCatalog.Torch, 2), new ItemStack(ItemCatalog.Stick, 1), new ItemStack(ItemCatalog.Fibre, 2)),
         new(new(ItemCatalog.Campfire, 1), new ItemStack(ItemCatalog.Log, 3), new ItemStack(ItemCatalog.Stone, 5)),
+        new(new(ItemCatalog.LogSeat, 1), new ItemStack(ItemCatalog.Log, 2)),
+        new(new(ItemCatalog.Fence, 6), new ItemStack(ItemCatalog.Log, 2), new ItemStack(ItemCatalog.Rope, 1)),
+        new(new(ItemCatalog.Gate, 1), new ItemStack(ItemCatalog.Log, 2), new ItemStack(ItemCatalog.Plank, 8), new ItemStack(ItemCatalog.Rope, 2)),
         new(new(ItemCatalog.Chest, 1), new ItemStack(ItemCatalog.Plank, 8), new ItemStack(ItemCatalog.Rope, 1))
     ];
 }

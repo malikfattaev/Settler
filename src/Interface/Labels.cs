@@ -29,7 +29,6 @@ public static class Labels
     public const string Push = "Push";
     public const string Tilling = "Tills the soil";
     public const string Size = "Size";
-    public const string GivesLight = "Gives light";
     public const string Makes = "Makes";
 
     /// <summary>What a tool does to things made of the material.</summary>
@@ -40,6 +39,19 @@ public static class Labels
             Material.Wood => "Cuts wood",
             Material.Stone => "Breaks stone",
             Material.Plant => "Clears bushes",
+            _ => null
+        };
+    }
+
+    /// <summary>What a placed thing is good for.</summary>
+    public static string GetUse(StructureUse use)
+    {
+        return use switch
+        {
+            StructureUse.Fireplace => "Gives light",
+            StructureUse.Seat => "Good to sit on",
+            StructureUse.Fence => "Keeps zombies out",
+            StructureUse.Gate => "Opens and closes",
             _ => null
         };
     }

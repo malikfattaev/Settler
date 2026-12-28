@@ -11,47 +11,49 @@ namespace Settler;
 /// <summary>Everything the hero has placed in the world.</summary>
 public class Structures(ContentManager content, Particles particles)
 {
-    // How high over the bottom of the flames sparks appear, and how far around that point.
-    private const float SparkHeight = 12f;
-
     private const int DustCount = 14;
 
-    // The fire of a placed thing starts a bit later than the thing drops. In seconds.
-    private const float IgnitionDelay = 0.3f;
+    // How far the picture and the shadow of a thing reach from its tiles.
+    private const int DrawMargin = 60;
 
-    private const int IgnitionSparkCount = 12;
-    private const int SmokeCount = 44;
-
-    private static readonly Vector2 SparkSpread = new(6f, 8f);
-    private static readonly Color[] Sparks = [new(255, 240, 180), new(255, 208, 122), new(244, 147, 92)];
-
-    private static readonly Color[] SmokeColors = [new Color(255, 252, 246) * 0.7f, new Color(228, 222, 226) * 0.7f];
+    private static readonly (Sides Side, Sides Opposite, Vector2 Way)[] Ways =
+    [
+        (Sides.Left, Sides.Right, -Vector2.UnitX),
+        (Sides.Right, Sides.Left, Vector2.UnitX),
+        (Sides.Up, Sides.Down, -Vector2.UnitY),
+        (Sides.Down, Sides.Up, Vector2.UnitY)
+    ];
 
     private readonly List<Structure> _structures = [];
-    private readonly Random _random = new();
 
-    public IEnumerable<Oval> Solids => _structures.Select(structure => structure.Base);
+    public IEnumerable<Light> Lights => _structures.OfType<Fireplace>().Where(fireplace => fireplace.IsWarm).Select(fireplace => fireplace.Light);
 
-    public IEnumerable<Light> Lights => _structures.Where(structure => structure.Flames is { Heat: > 0f }).Select(structure => structure.Flames.Light);
+    /// <summary>The thing as it would stand on the tiles, without placing it.</summary>
+    public Structure Plan(Item item, Rectangle area, bool isTurned)
+    {
+        var structure = Create(item, area, isTurned);
+
+        Join(structure);
+
+        return structure;
+    }
 
     /// <param name="area">Free tiles, as many as the thing takes.</param>
-    public void Place(Item item, Rectangle area)
+    /// <param name="isTurned">Whether it stands along the screen and not across.</param>
+    public void Place(Item item, Rectangle area, bool isTurned)
     {
-        var kind = item.Places;
-        var flames = kind.Fire is { } fire ? new Flames(fire, Load(fire.Sheet), area.Center.ToVector2()) : null;
-        var structure = new Structure(item, area, Load(kind.Sheet), flames);
+        var structure = Create(item, area, isTurned);
 
-        flames?.Ignite(IgnitionDelay);
-
+        Join(structure);
         _structures.Add(structure);
-        particles.Scatter(ParticleStyle.Chip, Farmland.Clods, DustCount, structure.Front, 1f, new Vector2(kind.Footprint.X, 1f));
-
-        Texture2D Load(string name) => content.Load<Texture2D>($"Nature/{name}");
+        JoinAll();
+        particles.Scatter(ParticleStyle.Chip, Farmland.Clods, DustCount, structure.Front, 1f, new Vector2(structure.Footprint.X, 1f));
     }
 
     public void Remove(Structure structure)
     {
         _structures.Remove(structure);
+        JoinAll();
     }
 
     public bool Occupies(Rectangle area)
@@ -59,28 +61,52 @@ public class Structures(ContentManager content, Particles particles)
         return _structures.Any(structure => structure.Area.Intersects(area));
     }
 
-    /// <summary>The thing a blow lands on: within reach and in the direction of the aim, or right under it.</summary>
-    /// <param name="isExact">Whether only the thing right under the aim counts.</param>
-    public Structure Find(Hero hero, Vector2 aim, float reach, bool isExact)
+    /// <summary>Whether a thing around the point has to be turned to continue the fence next to it.</summary>
+    /// <returns>Nothing if there is no fence around, or it goes both ways.</returns>
+    public bool? SuggestTurn(StructureKind kind, Vector2 point)
     {
-        return _structures
-            .Where(structure => Aiming.GetGap(structure.Base, hero.Feet) <= reach)
-            .Where(structure => structure.Contains(aim) || !isExact && Aiming.IsAimedAt(structure.Base, hero, aim))
-            .MinBy(structure => Vector2.Distance(structure.Middle, aim));
+        if (kind.Use is not (StructureUse.Fence or StructureUse.Gate))
+            return null;
+
+        var isAcross = (FindNeighbours(TileGrid.GetBlock(point, kind.GetSize(isTurned: false))) & Sides.Horizontal) != 0;
+        var isAlong = (FindNeighbours(TileGrid.GetBlock(point, kind.GetSize(isTurned: true))) & Sides.Vertical) != 0;
+
+        return isAcross == isAlong ? null : isAlong;
     }
 
-    /// <summary>The fireplace under the given point of the world, if the hero can reach it.</summary>
-    public Structure FindFireplace(Hero hero, Vector2 point, float reach)
+    /// <summary>Moves a body out of the things.</summary>
+    /// <returns>False if the body was already outside.</returns>
+    public bool PushOut(ref Vector2 position, ref Vector2 velocity, Vector2 bodyRadii)
     {
-        return _structures
-            .Where(structure => structure.Flames is not null && structure.Contains(point))
-            .Where(structure => Aiming.GetGap(structure.Base, hero.Feet) <= reach)
-            .MinBy(structure => Vector2.Distance(structure.Middle, point));
+        var isTouched = false;
+
+        foreach (var structure in _structures)
+            isTouched |= structure.PushOut(ref position, ref velocity, bodyRadii);
+
+        return isTouched;
+    }
+
+    /// <summary>Whether a fence stands between the points, so nobody can reach from one to the other.</summary>
+    public bool Separate(Vector2 from, Vector2 to)
+    {
+        return _structures.Any(structure => structure.Separates(from, to));
+    }
+
+    /// <summary>The thing under the aim, if a blow can reach it.</summary>
+    public Structure Find(Hero hero, Vector2 aim, float reach)
+    {
+        return FindClosest(aim, structure => Aiming.GetGap(structure.Base, hero.Feet) <= reach && structure.Contains(aim));
+    }
+
+    /// <summary>The thing under the given point of the world that the hero can use with bare hands from here.</summary>
+    public Structure FindTouchable(Hero hero, Vector2 point)
+    {
+        return FindClosest(point, structure => Aiming.GetGap(structure.Base, hero.Feet) <= structure.TouchReach && structure.TouchReach > 0f && structure.IsTouchedAt(point));
     }
 
     public Structure FindNearestFireplace(Vector2 point)
     {
-        return _structures.Where(structure => structure.Flames is not null).MinBy(structure => Vector2.Distance(structure.Middle, point));
+        return FindClosest(point, structure => structure is Fireplace);
     }
 
     /// <summary>Makes one thing a bit brighter than the rest.</summary>
@@ -91,46 +117,73 @@ public class Structures(ContentManager content, Particles particles)
             structure.IsHighlighted = structure == target;
     }
 
-    /// <summary>Lights the fire, or puts it out if it burns.</summary>
-    public void ToggleFire(Structure fireplace)
-    {
-        if (fireplace.Flames.IsBurning)
-        {
-            fireplace.Flames.PutOut();
-            ScatterOverFire(fireplace, ParticleStyle.Smoke, SmokeColors, SmokeCount);
-        }
-        else
-        {
-            fireplace.Flames.Ignite();
-            ScatterOverFire(fireplace, ParticleStyle.Spark, Sparks, IgnitionSparkCount);
-        }
-    }
-
     public void Update(float elapsed)
     {
         foreach (var structure in _structures)
-        {
             structure.Update(elapsed);
-
-            if (structure.Flames is { } flames && _random.NextSingle() < flames.SparksPerSecond * elapsed)
-                ScatterOverFire(structure, ParticleStyle.Spark, Sparks, 1);
-        }
     }
 
     public void Draw(SpriteBatch spriteBatch, Rectangle visibleArea)
     {
-        foreach (var structure in _structures)
+        foreach (var structure in FindVisible(visibleArea))
             structure.Draw(spriteBatch, visibleArea);
     }
 
-    public void DrawShadows(SpriteBatch spriteBatch, Shadows shadows)
+    public void DrawShadows(SpriteBatch spriteBatch, Rectangle visibleArea, Shadows shadows)
     {
-        foreach (var structure in _structures)
+        foreach (var structure in FindVisible(visibleArea))
             structure.DrawShadow(spriteBatch, shadows);
     }
 
-    private void ScatterOverFire(Structure fireplace, ParticleStyle style, Color[] colors, int count)
+    private Structure Create(Item item, Rectangle area, bool isTurned)
     {
-        particles.Scatter(style, colors, count, fireplace.Front, fireplace.Kind.Footprint.Y + SparkHeight, SparkSpread);
+        return item.Places.Use switch
+        {
+            StructureUse.Fireplace => new Fireplace(item, area, content, particles),
+            StructureUse.Seat => new LogSeat(item, area, isTurned, content),
+            StructureUse.Fence => new Fence(item, area, isTurned, content),
+            StructureUse.Gate => new Gate(item, area, isTurned, content),
+            _ => throw new ArgumentOutOfRangeException(nameof(item), item.Places.Use, "Nothing is built for this use.")
+        };
+    }
+
+    private IEnumerable<Structure> FindVisible(Rectangle visibleArea)
+    {
+        visibleArea.Inflate(DrawMargin, DrawMargin);
+
+        return _structures.Where(structure => structure.Area.Intersects(visibleArea));
+    }
+
+    private Structure FindClosest(Vector2 point, Func<Structure, bool> isSuitable)
+    {
+        return _structures.Where(isSuitable).MinBy(structure => Vector2.Distance(structure.Middle, point));
+    }
+
+    private void JoinAll()
+    {
+        foreach (var structure in _structures)
+            Join(structure);
+    }
+
+    private void Join(Structure structure)
+    {
+        if (structure is Barrier barrier)
+            barrier.Join(FindNeighbours(barrier.Area));
+    }
+
+    /// <summary>Sides of the area where a fence comes to its middle line.</summary>
+    private Sides FindNeighbours(Rectangle area)
+    {
+        var neighbours = Sides.None;
+
+        foreach (var (side, opposite, way) in Ways)
+        {
+            var nextTile = area.Center.ToVector2() + way * (area.Size.ToVector2() + new Vector2(TileGrid.TileSize)) / 2f;
+
+            if (_structures.Any(structure => structure.Joints.HasFlag(opposite) && structure.Area.Contains(nextTile)))
+                neighbours |= side;
+        }
+
+        return neighbours;
     }
 }

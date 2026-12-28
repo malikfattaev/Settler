@@ -191,8 +191,8 @@ public class Zombie : IEnemy
 
         var isAfraid = fires.Any(fire => Fears(fire, _position));
 
-        if (IsChasing && !isAfraid && _performer.IsReady && Aiming.GetGap(hero.Base, _position) <= BiteReach)
-            Bite(hero);
+        if (IsChasing && !isAfraid && _performer.IsReady && CanReach(hero, BiteReach, obstacles))
+            Bite(hero, obstacles);
 
         var way = KeepFromFires(ChooseWay(elapsed, hero), fires);
 
@@ -243,19 +243,24 @@ public class Zombie : IEnemy
             _animation.Draw(spriteBatch, position, _direction, _progress, color, layerDepth);
     }
 
+    private bool CanReach(Hero hero, float reach, Obstacles obstacles)
+    {
+        return Aiming.GetGap(hero.Base, _position) <= reach && !obstacles.Separate(_position, hero.Feet);
+    }
+
     private void LookFor(Hero hero)
     {
         IsChasing = !hero.IsDead && Vector2.Distance(hero.Feet, _position) < (IsChasing ? ForgetDistance : SightDistance);
     }
 
-    private void Bite(Hero hero)
+    private void Bite(Hero hero, Obstacles obstacles)
     {
         var way = hero.Feet - _position;
 
         _direction = Directions.Along(way);
         _performer.Start(Motion.Bite, () =>
         {
-            var isInReach = Aiming.GetGap(hero.Base, _position) <= HitReach && Aiming.IsWithin(hero.Feet - _position, way, HitArc);
+            var isInReach = CanReach(hero, HitReach, obstacles) && Aiming.IsWithin(hero.Feet - _position, way, HitArc);
 
             if (isInReach && hero.TryHurt(Damage))
                 _particles.Scatter(ParticleStyle.Chip, HeroBlood, BloodCount, hero.Feet, BloodHeight, BloodSpread, way.ToUnit() * BloodDrift);

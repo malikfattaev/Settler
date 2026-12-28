@@ -20,8 +20,9 @@ public record Motion(string Sheet, float FrameDuration, int EffectFrame, int Rea
     public static readonly Motion EatBerries = new("EatBerries", 1f / 14f, 18, 22, CanWalkAway: true);
     public static readonly Motion Gather = new("Gather", 1f / 18f, 3, 8);
 
+    public static readonly Motion Build = new("Gather", 1f / 30f, 3, 7);
     public static readonly Motion Bite = new("Bite", 1f / 20f, 8, 15);
 
-    public static readonly Motion[] OfHero = [Chop, Smash, Mine, Till, EatCan, EatBerries, Gather];
+    public static readonly Motion[] OfHero = [Chop, Smash, Mine, Till, EatCan, EatBerries, Gather, Build];
     public static readonly Motion[] OfZombie = [Bite];
 }

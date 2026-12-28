@@ -5,10 +5,16 @@ using Settler.Items;
 
 namespace Settler;
 
-/// <summary>Blows of weapons. They sweep in an arc and hit every enemy in it.</summary>
-public class Combat
+/// <summary>Blows of weapons. They sweep in an arc and hit every enemy in it, but not through fences.</summary>
+public class Combat(Obstacles obstacles)
 {
     public List<IEnemy> Enemies { get; } = [];
+
+    /// <summary>Whether the given point of the world is on an enemy.</summary>
+    public bool IsEnemyAt(Vector2 point)
+    {
+        return Enemies.Any(enemy => enemy.Silhouette.Area.Contains(point));
+    }
 
     /// <summary>Whether a blow in the given way would hit anybody.</summary>
     public bool HasTarget(Weapon weapon, Vector2 from, Vector2 way)
@@ -32,6 +38,8 @@ public class Combat
     private IEnumerable<IEnemy> FindTargets(Weapon weapon, Vector2 from, Vector2 way)
     {
         return Enemies.Where(enemy =>
-            Aiming.GetGap(enemy.Base, from) <= weapon.Reach && Aiming.IsWithin(enemy.Base.Center - from, way, weapon.Arc));
+            Aiming.GetGap(enemy.Base, from) <= weapon.Reach
+            && Aiming.IsWithin(enemy.Base.Center - from, way, weapon.Arc)
+            && !obstacles.Separate(from, enemy.Base.Center));
     }
 }

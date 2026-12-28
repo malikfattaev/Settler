@@ -18,10 +18,9 @@ public class Handwork(
     Particles particles,
     Drops drops)
 {
-    // How far from the feet things can be hit, picked and lit.
+    // How far from the feet things can be hit and picked.
     private const float SwingReach = 32f;
     private const float GatherReach = 20f;
-    private const float FireReach = 44f;
 
     // How far from the feet the middle of a tile can be to till it or to place something on it.
     private const float TillReach = 48f;
@@ -38,14 +37,21 @@ public class Handwork(
     // Where the last click aimed the item, until the hands are free to use it.
     private Vector2? _clickAim;
 
-    // The fire that the last click was on, until the hands are free to light it or put it out.
-    private Structure _clickedFire;
+    // The thing that the last click was on, until the hands are free to use it.
+    private Structure _touched;
+
+    // Whether the next thing is placed along the screen, and the tile where the fence around it has decided on that.
+    private bool _isTurned;
+    private Point? _planTile;
 
     /// <summary>The nearest thing that can be picked with bare hands.</summary>
     public Prop? Gatherable { get; private set; }
 
     /// <summary>What the item in the hands would be used on. Nothing if it is not used on tiles.</summary>
     public TileTarget? TileTarget { get; private set; }
+
+    /// <summary>The thing in the hands as it would stand under the pointer, or nothing.</summary>
+    public Structure Plan { get; private set; }
 
     /// <param name="pointer">Point of the world under the pointer, or nothing if the interface is under it.</param>
     /// <param name="isUsePressed">Whether the button that uses the item went down.</param>
@@ -60,42 +66,51 @@ public class Handwork(
         }
 
         var item = backpack.Selected?.Item;
-        var fireplace = pointer is { } spot ? structures.FindFireplace(hero, spot, FireReach) : null;
+        var touchable = pointer is { } spot ? structures.FindTouchable(hero, spot) : null;
 
-        structures.Highlight(fireplace);
+        // Behind a fireplace something can still be built, though its flames are over the place.
+        if (item is { IsPlaceable: true } && touchable is not null && !touchable.Area.Contains(pointer.Value))
+            touchable = null;
 
-        if (fireplace is not null && isTouchPressed)
-            _clickedFire = fireplace;
+        structures.Highlight(touchable);
 
-        // Any item but the one that takes the fireplace apart leaves the click to the fire.
-        if (fireplace is not null && item?.Breaks != fireplace.Kind.Material)
+        if (touchable is not null && isTouchPressed)
+            _touched = touchable;
+
+        // Any item but the one that takes the thing apart leaves the click to the thing.
+        if (touchable is not null && item?.Breaks != touchable.Kind.Material)
         {
             if (isUsePressed)
-                _clickedFire = fireplace;
+                _touched = touchable;
 
             (pointer, isUsePressed, isUseDown) = (null, false, false);
         }
 
         Gatherable = forest.FindGatherable(hero.Feet, GatherReach);
+        PlanPlacing(item, pointer);
         TileTarget = item is { NeedsTile: true } && pointer is { } point ? FindTiles(item, point) : null;
+        Plan = item is { IsPlaceable: true } && TileTarget is { } tiles ? structures.Plan(item, tiles.Area, _isTurned) : null;
 
-        if (item is not ({ IsTool: true } or { IsPlaceable: true }))
+        if (item is null or { IsTool: false, IsPlaceable: false, IsFood: false })
             _clickAim = null;
         else if (isUsePressed)
             _clickAim = pointer;
 
+        if (hero.IsSitting)
+            LeaveSeat(isUsePressed || PhysicalKeyboard.IsKeyPressed(Key.F));
+
         if (!hero.IsReady)
             return;
 
-        if (_clickedFire is not null)
-            ToggleFire();
+        if (_touched is not null)
+            Touch();
         else if (PhysicalKeyboard.IsKeyDown(Key.F))
             Gather();
-        else if (item is { IsFood: true } && isUsePressed)
+        else if (item is { IsFood: true } && _clickAim is not null)
             Eat(item);
         else if (item is { IsTool: true } && (_clickAim ?? (isUseDown ? pointer : null)) is { } aim)
             Swing(item, aim);
-        else if (item is { IsPlaceable: true } && _clickAim is { } place)
+        else if (item is { IsPlaceable: true } && (_clickAim ?? (isUseDown ? pointer : null)) is { } place)
             Place(item, place);
     }
 
@@ -103,20 +118,64 @@ public class Handwork(
     private void LetGo()
     {
         _clickAim = null;
-        _clickedFire = null;
+        _touched = null;
         Gatherable = null;
         TileTarget = null;
+        Plan = null;
         structures.Highlight(null);
     }
 
-    private TileTarget FindTiles(Item item, Vector2 aim)
+    /// <summary>Turns the thing in the hands: the player with a key, and the fence it is brought to.</summary>
+    private void PlanPlacing(Item item, Vector2? pointer)
+    {
+        if (item is not { Places: { CanTurn: true } kind } || pointer is not { } aim)
+        {
+            _planTile = null;
+            return;
+        }
+
+        var tile = TileGrid.GetTile(aim);
+
+        // Only on the way to a new tile, so the player can still change it there.
+        if (tile != _planTile)
+            _isTurned = structures.SuggestTurn(kind, aim) ?? _isTurned;
+
+        _planTile = tile;
+
+        if (PhysicalKeyboard.IsKeyPressed(Key.R))
+            _isTurned = !_isTurned;
+    }
+
+    /// <summary>Gets up to do something. A click on a seat only gets the hero up from it.</summary>
+    private void LeaveSeat(bool isAsked)
+    {
+        if (_touched is null && !isAsked)
+            return;
+
+        if (_touched is LogSeat)
+            _touched = null;
+
+        hero.GetUp();
+    }
+
+    /// <returns>Nothing if the tiles are already taken by something that the hero has placed there.</returns>
+    private TileTarget? FindTiles(Item item, Vector2 aim)
     {
         if (item.CanTill && forest.FindPlant(hero.Feet, aim, SwingReach) is { } plant)
             return new TileTarget(TileGrid.GetArea(TileGrid.GetTile(plant.Root)), true);
 
-        var area = TileGrid.GetBlock(aim, item.Places?.Size ?? new Point(1));
+        if (item.CanTill)
+            return new TileTarget(TileGrid.GetArea(TileGrid.GetTile(aim)), CanTill(TileGrid.GetTile(aim)));
 
-        return new TileTarget(area, item.CanTill ? CanTill(TileGrid.GetTile(aim)) : CanPlaceOn(area));
+        var area = GetPlace(item, aim);
+
+        return structures.Occupies(area) ? null : new TileTarget(area, CanPlaceOn(area));
+    }
+
+    /// <summary>Tiles around the aim that the item would take.</summary>
+    private Rectangle GetPlace(Item item, Vector2 aim)
+    {
+        return TileGrid.GetBlock(aim, item.Places.GetSize(item.Places.CanTurn && _isTurned));
     }
 
     private bool CanTill(Point tile)
@@ -154,9 +213,9 @@ public class Handwork(
             Strike(tool, plant.Root - hero.Feet, () => harvesting.Hit(plant, tool, hero.Feet));
         else if (tool.CanTill)
             Till(tool, TileGrid.GetTile(aim));
-        else if (tool.Weapon is { } weapon && combat.HasTarget(weapon, hero.Feet, way))
+        else if (tool.Weapon is { } weapon && (combat.IsEnemyAt(aim) || combat.HasTarget(weapon, hero.Feet, way)))
             Fight(tool, way);
-        else if (structures.Find(hero, aim, SwingReach, isExact) is { } structure)
+        else if (structures.Find(hero, aim, SwingReach) is { } structure)
             Strike(tool, structure.Middle - hero.Feet, () => harvesting.Hit(structure, tool, hero.Feet));
         else if (forest.FindSolid(hero, aim, SwingReach, isExact) is { } prop)
             Strike(tool, prop.Root - hero.Feet, () => harvesting.Hit(prop, tool, hero.Feet));
@@ -170,18 +229,19 @@ public class Handwork(
     {
         _clickAim = null;
 
-        var area = TileGrid.GetBlock(aim, item.Places.Size);
+        var area = GetPlace(item, aim);
+        var isTurned = item.Places.CanTurn && _isTurned;
 
         if (!CanPlaceOn(area))
             return;
 
-        hero.Perform(Motion.Gather, Directions.Along(area.Center.ToVector2() - hero.Feet), () =>
+        hero.Perform(Motion.Build, Directions.Along(area.Center.ToVector2() - hero.Feet), () =>
         {
             if (!backpack.TryTake(item))
                 return;
 
             ClearGrass(area);
-            structures.Place(item, area);
+            structures.Place(item, area, isTurned);
         });
     }
 
@@ -226,6 +286,8 @@ public class Handwork(
 
     private void Eat(Item food)
     {
+        _clickAim = null;
+
         if (hero.Food.Value == hero.Food.Max)
             return;
 
@@ -237,12 +299,16 @@ public class Handwork(
         });
     }
 
-    private void ToggleFire()
+    private void Touch()
     {
-        var fireplace = _clickedFire;
+        var structure = _touched;
 
-        _clickedFire = null;
-        hero.Perform(Motion.Gather, Directions.Along(fireplace.Middle - hero.Feet), () => structures.ToggleFire(fireplace));
+        _touched = null;
+
+        if (structure.TouchMotion is { } motion)
+            hero.Perform(motion, Directions.Along(structure.Middle - hero.Feet), () => structure.Touch(hero, structures));
+        else
+            structure.Touch(hero, structures);
     }
 
     private void Gather()

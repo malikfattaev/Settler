@@ -18,6 +18,9 @@ public static class ItemCatalog
     public static readonly Item Crowbar = new("Crowbar", "Quick, loud and persuasive.", 12, StackSize: 1, Use: Motion.Smash, Weapon: new Weapon(Damage: 20, Push: 100f, Reach: 32f, Arc: 150f));
     public static readonly Item CannedFood = new("Canned food", "Better not look at the date.", 13, Use: Motion.EatCan, Nutrition: 40);
     public static readonly Item Hoe = new("Hoe", "Wakes the soil up.", 14, StackSize: 1, Use: Motion.Till, Breaks: Material.Plant, CanTill: true);
+    public static readonly Item LogSeat = new("Log seat", "Sit down, the fire is warm.", 15, Places: StructureKind.LogSeat);
+    public static readonly Item Fence = new("Fence", "Sharp on top, quiet inside.", 16, Places: StructureKind.WoodenFence);
+    public static readonly Item Gate = new("Gate", "Friends come in, others wait.", 17, Places: StructureKind.WoodenGate);
 
     /// <summary>What the hero wakes up with.</summary>
     public static readonly ItemStack[] StarterKit =

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -12,6 +13,9 @@ public class SettlerGame : Game
 {
     // Share of the light of a fire that is seen in broad daylight.
     private const float DayFireLight = 0.12f;
+
+    // A longer frame would carry bodies through walls. In seconds.
+    private const float MaxFrameDuration = 0.05f;
 
     private readonly GameSettings _settings = new();
 
@@ -32,6 +36,7 @@ public class SettlerGame : Game
     private DayCycle _dayCycle;
     private Lighting _lighting;
     private TileHighlight _tileHighlight;
+    private Blueprint _blueprint;
     private Particles _particles;
     private Drops _drops;
     private Harvesting _harvesting;
@@ -73,6 +78,7 @@ public class SettlerGame : Game
         _dayCycle = new DayCycle();
         _lighting = new Lighting(GraphicsDevice, Content);
         _tileHighlight = new TileHighlight(GraphicsDevice);
+        _blueprint = new Blueprint(GraphicsDevice);
         _camera = new Camera(_hero.Center);
 
         var backpack = CreateBackpack();
@@ -80,7 +86,7 @@ public class SettlerGame : Game
         _particles = new Particles(Content);
         _structures = new Structures(Content, _particles);
         _obstacles = new Obstacles(_forest, _structures);
-        _combat = new Combat();
+        _combat = new Combat(_obstacles);
         _zombies = new Zombies(Content, _hero, _structures, _obstacles, _combat, _particles);
         _revival = new Revival(_hero, _structures, _obstacles, _zombies, _camera);
         _drops = new Drops(Content, backpack);
@@ -94,7 +100,7 @@ public class SettlerGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        var elapsed = MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, MaxFrameDuration);
 
         // The system can resize the window at any moment, for example to make room for the camera notch.
         if (GraphicsDevice.Viewport.Bounds.Size != _screenSize)
@@ -130,6 +136,7 @@ public class SettlerGame : Game
         _lighting.Update(elapsed);
         _camera.Follow(_hero.Center, elapsed);
 
+        _blueprint.Update(elapsed, _handwork.Plan, _handwork.TileTarget is { IsPossible: true });
         _tileHighlight.Update(elapsed, _settings.IsTileHighlightOn ? _handwork.TileTarget : null);
         _interface.UpdatePrompt(elapsed, _handwork.Gatherable?.Kind.Pickings[0].Item, _camera.ToScreen(_hero.HeadTop));
 
@@ -146,6 +153,8 @@ public class SettlerGame : Game
         DrawShadows(visibleArea);
         _lighting.Collect(_spriteBatch, visibleArea, _camera.Transform, Sky.GetLight(_dayCycle.Hour), GetLights());
 
+        _blueprint.Collect(_spriteBatch);
+
         _canvas.Begin();
 
         _spriteBatch.Begin(samplerState: SamplerState.PointWrap, transformMatrix: transform);
@@ -157,6 +166,7 @@ public class SettlerGame : Game
         _tallGrass.Draw(_spriteBatch, visibleArea);
         _forest.Draw(_spriteBatch, visibleArea);
         _structures.Draw(_spriteBatch, visibleArea);
+        _blueprint.Draw(_spriteBatch, visibleArea);
         _harvesting.Draw(_spriteBatch, visibleArea);
         _drops.Draw(_spriteBatch, visibleArea);
         _particles.Draw(_spriteBatch, visibleArea);
@@ -225,7 +235,7 @@ public class SettlerGame : Game
             rasterizerState: RasterizerState.CullNone,
             transformMatrix: _shadows.Projection * transform);
         _forest.DrawShadows(_spriteBatch, visibleArea, _shadows);
-        _structures.DrawShadows(_spriteBatch, _shadows);
+        _structures.DrawShadows(_spriteBatch, visibleArea, _shadows);
         _harvesting.DrawShadows(_spriteBatch, _shadows);
         _drops.DrawShadows(_spriteBatch, _shadows);
         _zombies.DrawShadows(_spriteBatch, _shadows);

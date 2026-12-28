@@ -11,6 +11,7 @@ public enum Key
     G = 10,
     H = 11,
     Q = 20,
+    R = 21,
     S = 22,
     W = 26,
 

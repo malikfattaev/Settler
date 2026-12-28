@@ -36,10 +36,10 @@ public record ItemFact(StatIcon Icon, string Text, string Value = null, float? S
             yield return new ItemFact(StatIcon.Work, Labels.Tilling);
 
         if (item.Places is { } structure)
+        {
             yield return new ItemFact(StatIcon.Place, Labels.Size, $"{structure.Size.X}x{structure.Size.Y}");
-
-        if (item.Places?.Fire is not null)
-            yield return new ItemFact(StatIcon.Light, Labels.GivesLight);
+            yield return new ItemFact(structure.Fire is null ? StatIcon.Work : StatIcon.Light, Labels.GetUse(structure.Use));
+        }
     }
 
     private static string Format(float value)

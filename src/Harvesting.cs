@@ -77,13 +77,13 @@ public class Harvesting(Forest forest, Structures structures, Particles particle
         var kind = structure.Kind;
 
         structure.Shake(structure.Middle.X < from.X ? -1 : 1);
-        particles.Scatter(ParticleStyle.Chip, PropCatalog.BarkChips, ChipCount, structure.Front, kind.Footprint.Y, kind.Footprint * 0.5f);
+        particles.Scatter(ParticleStyle.Chip, PropCatalog.BarkChips, ChipCount, structure.Front, structure.Footprint.Y, structure.Footprint * 0.5f);
 
         if (tool.Breaks != kind.Material || ++structure.Damage < kind.Toughness)
             return;
 
         structures.Remove(structure);
-        particles.Scatter(ParticleStyle.Chip, PropCatalog.BarkChips, PieceCount, structure.Front, kind.Footprint.Y, kind.Footprint);
+        particles.Scatter(ParticleStyle.Chip, PropCatalog.BarkChips, PieceCount, structure.Front, structure.Footprint.Y, structure.Footprint);
         drops.Scatter(new ItemStack(structure.Item, 1), structure.Middle);
     }
 

@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Microsoft.Xna.Framework;
 
 namespace Settler;
@@ -22,14 +21,22 @@ public class Obstacles(Forest forest, Structures structures)
         {
             var isFree = true;
 
-            foreach (var solid in forest.GetSolids(position).Concat(structures.Solids))
+            foreach (var solid in forest.GetSolids(position))
                 isFree &= !solid.PushOut(ref position, ref velocity, bodyRadii);
+
+            isFree &= !structures.PushOut(ref position, ref velocity, bodyRadii);
 
             if (isFree)
                 return true;
         }
 
         return false;
+    }
+
+    /// <summary>Whether a fence stands between the points, so nobody can reach from one to the other.</summary>
+    public bool Separate(Vector2 from, Vector2 to)
+    {
+        return structures.Separate(from, to);
     }
 
     /// <summary>The nearest place where a body fits.</summary>
