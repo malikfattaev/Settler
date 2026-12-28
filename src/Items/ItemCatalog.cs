@@ -21,6 +21,7 @@ public static class ItemCatalog
     public static readonly Item LogSeat = new("Log seat", "Sit down, the fire is warm.", 15, Places: StructureKind.LogSeat);
     public static readonly Item Fence = new("Fence", "Sharp on top, quiet inside.", 16, Places: StructureKind.WoodenFence);
     public static readonly Item Gate = new("Gate", "Friends come in, others wait.", 17, Places: StructureKind.WoodenGate);
+    public static readonly Item Scythe = new("Scythe", "Tall grass bows to it.", 18, StackSize: 1, Use: Motion.Mow, CanMow: true);
 
     /// <summary>What the hero wakes up with.</summary>
     public static readonly ItemStack[] StarterKit =

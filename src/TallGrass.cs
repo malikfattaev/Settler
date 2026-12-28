@@ -95,6 +95,12 @@ public class TallGrass
         return tufts.Any(tuft => area.Contains(tuft.Root));
     }
 
+    /// <summary>Whether tufts stand in the given area.</summary>
+    public bool StandsIn(Rectangle area)
+    {
+        return GetTufts(area).Any();
+    }
+
     /// <summary>Whether tall grass covers the given place of the untouched world.</summary>
     public static bool GrowsAt(Vector2 position)
     {

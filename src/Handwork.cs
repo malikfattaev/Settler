@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Settler.Items;
 
@@ -22,14 +23,20 @@ public class Handwork(
     private const float SwingReach = 32f;
     private const float GatherReach = 20f;
 
-    // How far from the feet the middle of a tile can be to till it or to place something on it.
+    // How far from the feet the middle of a tile can be to till it, to mow around it or to place something on it.
     private const float TillReach = 48f;
+    private const float MowReach = 48f;
     private const float PlaceReach = 88f;
+
+    // Tiles around the aim that a scythe clears with one sweep, and how many of them give a bunch of grass.
+    private static readonly Point MownSize = new(3, 3);
+    private const int MownTilesPerBunch = 3;
 
     // How far in front of the feet grass is pulled.
     private const float GrassDistance = 9f;
 
     private const int GrassBladeCount = 12;
+    private const int MownBladeCount = 46;
     private const int SoilClodCount = 16;
 
     private static readonly Color[] GrassBlades = [new(92, 160, 118), new(126, 190, 140), new(206, 234, 170)];
@@ -164,6 +171,9 @@ public class Handwork(
         if (item.CanTill && forest.FindPlant(hero.Feet, aim, SwingReach) is { } plant)
             return new TileTarget(TileGrid.GetArea(TileGrid.GetTile(plant.Root)), true);
 
+        if (item.CanMow)
+            return FindGrass(aim) is { } grass ? new TileTarget(grass, CanMow(grass)) : null;
+
         if (item.CanTill)
             return new TileTarget(TileGrid.GetArea(TileGrid.GetTile(aim)), CanTill(TileGrid.GetTile(aim)));
 
@@ -183,6 +193,19 @@ public class Handwork(
         var area = TileGrid.GetArea(tile);
 
         return GetDistance(area) <= TillReach && !farmland.IsTilled(tile) && IsFree(area);
+    }
+
+    /// <summary>Tiles around the aim that one sweep would clear, or nothing if no tall grass is left there.</summary>
+    private Rectangle? FindGrass(Vector2 aim)
+    {
+        var area = TileGrid.GetAround(TileGrid.GetTile(aim), MownSize);
+
+        return tallGrass.StandsIn(area) ? area : null;
+    }
+
+    private bool CanMow(Rectangle area)
+    {
+        return GetDistance(area) <= MowReach;
     }
 
     private bool CanPlaceOn(Rectangle area)
@@ -213,6 +236,8 @@ public class Handwork(
             Strike(tool, plant.Root - hero.Feet, () => harvesting.Hit(plant, tool, hero.Feet));
         else if (tool.CanTill)
             Till(tool, TileGrid.GetTile(aim));
+        else if (tool.CanMow)
+            Mow(tool, aim);
         else if (tool.Weapon is { } weapon && (combat.IsEnemyAt(aim) || combat.HasTarget(weapon, hero.Feet, way)))
             Fight(tool, way);
         else if (structures.Find(hero, aim, SwingReach) is { } structure)
@@ -260,6 +285,24 @@ public class Handwork(
             farmland.Till(tile);
             particles.Scatter(ParticleStyle.Chip, Farmland.Clods, SoilClodCount, middle, 1f, new Vector2(TileGrid.TileSize / 2f, 1f));
             ClearGrass(area);
+        });
+    }
+
+    private void Mow(Item scythe, Vector2 aim)
+    {
+        if (FindGrass(aim) is not { } area || !CanMow(area))
+            return;
+
+        var middle = area.Center.ToVector2();
+
+        hunger.Work();
+        hero.Perform(scythe.Use, Directions.Along(middle - hero.Feet), () =>
+        {
+            var tileCount = TileGrid.GetTiles(area).Count(mown => tallGrass.StandsIn(TileGrid.GetArea(mown)));
+
+            tallGrass.Clear(area);
+            particles.Scatter(ParticleStyle.Leaf, GrassBlades, MownBladeCount, middle, 6f, new Vector2(area.Width / 2f, 6f));
+            drops.Scatter(new ItemStack(ItemCatalog.Fibre, (tileCount + MownTilesPerBunch - 1) / MownTilesPerBunch), middle, TileGrid.TileSize);
         });
     }
 

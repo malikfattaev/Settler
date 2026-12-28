@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace Settler;
@@ -20,6 +21,23 @@ public static class TileGrid
         var corner = Vector2.Round(middle / TileSize - size.ToVector2() / 2f).ToPoint();
 
         return new Rectangle(corner * new Point(TileSize), size * new Point(TileSize));
+    }
+
+    /// <summary>Block of tiles with the given one in the middle.</summary>
+    /// <param name="size">In tiles, odd numbers.</param>
+    public static Rectangle GetAround(Point tile, Point size)
+    {
+        return new Rectangle((tile - size / new Point(2)) * new Point(TileSize), size * new Point(TileSize));
+    }
+
+    /// <summary>Every tile of the block.</summary>
+    public static IEnumerable<Point> GetTiles(Rectangle block)
+    {
+        for (var y = block.Top; y < block.Bottom; y += TileSize)
+        {
+            for (var x = block.Left; x < block.Right; x += TileSize)
+                yield return new Point(x / TileSize, y / TileSize);
+        }
     }
 
     public static Rectangle GetArea(Point tile)

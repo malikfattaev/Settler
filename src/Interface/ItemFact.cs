@@ -35,6 +35,9 @@ public record ItemFact(StatIcon Icon, string Text, string Value = null, float? S
         if (item.CanTill)
             yield return new ItemFact(StatIcon.Work, Labels.Tilling);
 
+        if (item.CanMow)
+            yield return new ItemFact(StatIcon.Work, Labels.Mowing);
+
         if (item.Places is { } structure)
         {
             yield return new ItemFact(StatIcon.Place, Labels.Size, $"{structure.Size.X}x{structure.Size.Y}");

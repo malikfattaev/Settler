@@ -28,6 +28,7 @@ public static class Labels
     public const string Speed = "Speed";
     public const string Push = "Push";
     public const string Tilling = "Tills the soil";
+    public const string Mowing = "Cuts tall grass";
     public const string Size = "Size";
     public const string Makes = "Makes";
 
