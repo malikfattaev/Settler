@@ -33,6 +33,10 @@ public class Hero
     private const float CrouchDuration = 0.14f;
 
     private const float FallDuration = 0.7f;
+    private const float SitDuration = 0.24f;
+
+    // How far from the seat the hero gets up. In pixels.
+    private const float GetUpDistance = 8f;
 
     // After a blow nobody can hurt the hero for a moment, so a crowd is not deadly at once. In seconds.
     private const float ProtectionDuration = 0.6f;
@@ -68,6 +72,8 @@ public class Hero
     private readonly Animation _walkLegs;
     private readonly Animation _runLegs;
     private readonly Animation _fall;
+    private readonly Animation _sit;
+    private readonly Animation _sitDown;
     private readonly Performer _performer;
     private readonly Blush _blush = new();
 
@@ -86,6 +92,13 @@ public class Hero
 
     private float _protectionTime;
 
+    // The last seat, and the place next to it where the hero stands.
+    private SittingPlace _seat;
+    private Vector2 _standingPlace;
+
+    // From 0 when standing to 1 when sitting.
+    private float _sitDepth;
+
     public Hero(ContentManager content, Vector2 position)
     {
         _idle = new Animation(content.Load<Texture2D>("Hero/Idle"), FrameSize, FeetOrigin, IdleFrameDuration);
@@ -99,6 +112,9 @@ public class Hero
         _runLegs = new Animation(content.Load<Texture2D>("Hero/RunLegs"), FrameSize, FeetOrigin, RunStep);
 
         _fall = new Animation(content.Load<Texture2D>("Hero/Fall"), FallFrameSize, FallFeetOrigin, 1f);
+
+        _sit = new Animation(content.Load<Texture2D>("Hero/Sit"), FrameSize, FeetOrigin, IdleFrameDuration);
+        _sitDown = new Animation(content.Load<Texture2D>("Hero/SitDown"), FrameSize, FeetOrigin, 1f);
 
         _performer = new Performer(content, "Hero", Motion.OfHero);
 
@@ -124,7 +140,9 @@ public class Hero
     public bool IsMoving { get; private set; }
 
     /// <summary>Whether the hands are free to start something.</summary>
-    public bool IsReady => IsUp && _performer.IsReady;
+    public bool IsReady => IsUp && _sitDepth == 0f && _performer.IsReady;
+
+    public bool IsSitting { get; private set; }
 
     public bool IsDead => Health.Value == 0;
 
@@ -132,14 +150,16 @@ public class Hero
 
     public Vital Food { get; } = new(100);
 
-    public Silhouette Silhouette => new(new Rectangle(Center.ToPoint() - BodySize / new Point(2), BodySize), _position.Y + (_collapse > 0f ? Silhouette.LyingReach : BootReach));
+    public Silhouette Silhouette => new(new Rectangle(Center.ToPoint() - BodySize / new Point(2), BodySize), Depth);
 
     /// <summary>Current speed in pixels per second.</summary>
     public float Speed => _velocity.Length();
 
     public Walker Walker => new(_position, Speed);
 
-    /// <summary>Whether the hero is alive and on their feet.</summary>
+    private float Depth => _collapse > 0f ? _position.Y + Silhouette.LyingReach : _sitDepth > 0f ? _seat.Depth : _position.Y + BootReach;
+
+    /// <summary>Whether the hero is alive and not lying on the ground.</summary>
     private bool IsUp => !IsDead && _collapse == 0f;
 
     /// <summary>Whether the hero's feet touch the given area of the ground.</summary>
@@ -157,6 +177,25 @@ public class Hero
         _performer.Start(motion, effect, canMove);
     }
 
+    public void Sit(SittingPlace seat)
+    {
+        _performer.Stop();
+        _seat = seat;
+        _standingPlace = _position;
+        _direction = seat.Direction;
+        _velocity = Vector2.Zero;
+        IsSitting = true;
+    }
+
+    public void GetUp()
+    {
+        if (!IsSitting)
+            return;
+
+        _standingPlace = _seat.Feet + _seat.Direction.ToVector() * GetUpDistance;
+        IsSitting = false;
+    }
+
     /// <param name="damage">Health it takes away.</param>
     /// <returns>False if the hero can't be hurt right now.</returns>
     public bool TryHurt(int damage)
@@ -166,6 +205,7 @@ public class Hero
 
         Health.Change(-damage);
         _protectionTime = ProtectionDuration;
+        GetUp();
         _blush.Start();
 
         if (IsDead)
@@ -179,6 +219,7 @@ public class Hero
     {
         _position = position;
         _velocity = Vector2.Zero;
+        _sitDepth = 0f;
         Health.Change(Health.Max);
     }
 
@@ -190,6 +231,16 @@ public class Hero
         _collapse = MathHelper.Clamp(_collapse + (IsDead ? elapsed : -elapsed) / FallDuration, 0f, 1f);
 
         var movement = IsUp ? ReadMovement() : Vector2.Zero;
+
+        if (movement != Vector2.Zero)
+            GetUp();
+
+        if (IsSitting || _sitDepth > 0f)
+        {
+            UpdateSitting(elapsed);
+            return;
+        }
+
         var isSwinging = _performer.CanMove && !_performer.IsReady;
         var isMoving = movement != Vector2.Zero && (isSwinging || _performer.TryLeave());
 
@@ -260,12 +311,22 @@ public class Hero
     {
         if (_collapse > 0f)
             _fall.Draw(spriteBatch, position, direction, _collapse, color, layerDepth);
+        else if (_sitDepth > 0f)
+            DrawSitting(spriteBatch, position, direction, color, layerDepth);
         else if (_performer.CanMove && Speed >= MinStrideSpeed)
             DrawOnTheMove(spriteBatch, position, direction, color, layerDepth);
         else if (_performer.IsActive)
             _performer.Draw(spriteBatch, position, direction, color, layerDepth);
         else
             DrawBody(spriteBatch, position, direction, color, layerDepth);
+    }
+
+    private void DrawSitting(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
+    {
+        if (_sitDepth < 1f)
+            _sitDown.Draw(spriteBatch, position, direction, _sitDepth, color, layerDepth);
+        else
+            _sit.Draw(spriteBatch, position, direction, _progress, color, layerDepth);
     }
 
     private void DrawBody(SpriteBatch spriteBatch, Vector2 position, Direction direction, Color color, float layerDepth)
@@ -309,6 +370,22 @@ public class Hero
 
         _position = start;
         _velocity = Vector2.Zero;
+    }
+
+    /// <summary>Moves the hero to the seat and back. Meanwhile the seat does not push the hero away.</summary>
+    private void UpdateSitting(float elapsed)
+    {
+        var change = elapsed / SitDuration;
+
+        _sitDepth = MathHelper.Clamp(_sitDepth + (IsSitting ? change : -change), 0f, 1f);
+        _position = Vector2.SmoothStep(_standingPlace, _seat.Feet, _sitDepth);
+        _crouchDepth = 0f;
+        IsRunning = false;
+        IsMoving = false;
+        Play(_idle);
+
+        _progress += elapsed / _sit.Length;
+        _progress -= MathF.Floor(_progress);
     }
 
     private void UpdateCrouchDepth(float elapsed, bool isCrouching)
