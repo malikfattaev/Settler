@@ -20,6 +20,8 @@ public class ItemCard
     private const int BarWidth = 44;
     private const int ValueWidth = 22;
 
+    private const int ProductStep = Painter.IconSize + 1;
+
     // How far from the pointer the card is, so the cursor does not cover it.
     private static readonly Point PointerGap = new(12, 6);
 
@@ -52,7 +54,7 @@ public class ItemCard
             height += facts.Length * FactHeight + SectionGap;
 
         if (products.Length > 0)
-            height += Painter.IconSize + SectionGap;
+            height += GetProductRowCount(painter, products.Length) * Painter.IconSize + SectionGap;
 
         var area = PlaceAt(pointer, new Point(Width, height), screen);
         var left = area.X + Padding;
@@ -78,7 +80,7 @@ public class ItemCard
         if (products.Length > 0)
         {
             DrawProducts(painter, products, new Point(left, top));
-            top += Painter.IconSize + SectionGap;
+            top += GetProductRowCount(painter, products.Length) * Painter.IconSize + SectionGap;
         }
 
         foreach (var line in description)
@@ -136,7 +138,24 @@ public class ItemCard
     {
         painter.DrawText(Labels.Makes, corner + new Point(0, (Painter.IconSize - painter.LineHeight) / 2), Palette.Ink);
 
+        var columnCount = GetProductColumnCount(painter);
+
         for (var i = 0; i < products.Length; i++)
-            painter.DrawItem(products[i], corner + new Point(painter.Measure(Labels.Makes) + SectionGap + i * (Painter.IconSize + 1), 0));
+            painter.DrawItem(products[i], corner + new Point(GetProductsLeft(painter) + i % columnCount * ProductStep, i / columnCount * Painter.IconSize));
+    }
+
+    private static int GetProductsLeft(Painter painter)
+    {
+        return painter.Measure(Labels.Makes) + SectionGap;
+    }
+
+    private static int GetProductColumnCount(Painter painter)
+    {
+        return (Width - Padding * 2 - GetProductsLeft(painter)) / ProductStep;
+    }
+
+    private static int GetProductRowCount(Painter painter, int count)
+    {
+        return (count + GetProductColumnCount(painter) - 1) / GetProductColumnCount(painter);
     }
 }
