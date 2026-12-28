@@ -21,7 +21,7 @@ public class TileHighlight
     private readonly Texture2D _pixel;
 
     private Vector2 _corner;
-    private Point _size;
+    private Vector2 _size;
     private float _blockedShare;
     private float _opacity;
 
@@ -39,20 +39,20 @@ public class TileHighlight
         if (target is not { } tiles)
             return;
 
-        _size = tiles.Area.Size;
-
         var corner = tiles.Area.Location.ToVector2();
+        var size = tiles.Area.Size.ToVector2();
         var targetBlockedShare = tiles.IsPossible ? 0f : 1f;
         var isAppearing = _opacity < 0.1f;
 
         // A hidden frame appears right in its place instead of flying in from the last one.
         _corner = isAppearing ? corner : Vector2.Lerp(corner, _corner, MathF.Exp(-FollowSpeed * elapsed));
+        _size = isAppearing ? size : Vector2.Lerp(size, _size, MathF.Exp(-FollowSpeed * elapsed));
         _blockedShare = isAppearing ? targetBlockedShare : Approach(_blockedShare, targetBlockedShare, ColorSpeed * elapsed);
     }
 
     public void Draw(SpriteBatch spriteBatch)
     {
-        var (width, height) = _size;
+        var (width, height) = Vector2.Round(_size).ToPoint();
         var color = Color.Lerp(FreeColor, BlockedColor, _blockedShare) * _opacity;
 
         DrawPart(new Rectangle(1, 1, width - 2, height - 2), color * FillOpacity);
